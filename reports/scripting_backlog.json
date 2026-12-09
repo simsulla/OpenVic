@@ -4,17 +4,47 @@
   "design": "reports/scripting_api_design.md",
   "corpus": {
     "vic2_dir": "/Users/seto/Desktop/src/simsulla/Victoria2",
-    "decisions": { "files": 29, "items": 151 },
-    "events": { "files": 82, "country_events": 910, "province_events": 182 },
-    "on_actions": { "status": "deferred", "items": 20, "translatable": false },
+    "decisions": {
+      "files": 29,
+      "items": 151
+    },
+    "events": {
+      "files": 82,
+      "country_events": 910,
+      "province_events": 182
+    },
+    "on_actions": {
+      "status": "deferred",
+      "items": 20,
+      "translatable": false
+    },
     "distinct_keys": 719,
     "scope_keys": [
-      "any_country", "any_greater_power", "any_neighbor_country", "any_neighbor_province",
-      "any_owned", "any_owned_province", "any_pop", "any_state", "random_country",
-      "random_list", "random_owned", "random_pop", "random_province", "random_state"
+      "any_country",
+      "any_greater_power",
+      "any_neighbor_country",
+      "any_neighbor_province",
+      "any_owned",
+      "any_owned_province",
+      "any_pop",
+      "any_state",
+      "random_country",
+      "random_list",
+      "random_owned",
+      "random_pop",
+      "random_province",
+      "random_state"
     ]
   },
-  "summary": { "stages": ["A", "B", "C", "X"], "items": 15 },
+  "summary": {
+    "stages": [
+      "A",
+      "B",
+      "C",
+      "X"
+    ],
+    "items": 19
+  },
   "items": [
     {
       "id": "stageA#script-evaluation-context",
@@ -49,7 +79,8 @@
       "stage": "A",
       "kind": "implement",
       "scope": "medium (100-300 LOC)",
-      "status": "in-progress",
+      "status": "partial",
+      "notes": "Implemented and dispatch-tested: war, is_greater_power, is_secondary_power, civilized, prestige, num_of_ports, tag, government, has_country_flag. Remaining: invention, technology (need unlock-level maps + definition resolution via key identifier type).",
       "acceptance": "each evaluator follows PDX >= semantics for numeric checks; unit tests with fixture CountryInstance or documented deferral."
     },
     {
@@ -68,8 +99,51 @@
       "kind": "implement",
       "scope": "medium (100-300 LOC)",
       "status": "open",
-      "depends_on": ["stageA#script-evaluation-context"],
+      "notes": "Highest-remaining Stage A gap by corpus frequency: any_pop 717, random_state 255, any_greater_power, any_state, any_owned, random_country, random_list. Needed to evaluate the majority of vanilla triggers.",
+      "depends_on": [
+        "stageA#script-evaluation-context"
+      ],
       "acceptance": "any_greater_power/any_owned evaluate with stable iteration order; deterministic RNG used for random_*."
+    },
+    {
+      "id": "stageA#date-conditions",
+      "title": "Date conditions (year, month, day) evaluated against the simulation clock",
+      "stage": "A",
+      "kind": "implement",
+      "scope": "small (<100 LOC)",
+      "status": "open",
+      "notes": "`year` is the single most frequent condition key in the corpus (2083 occurrences). Requires a current-date field on ScriptEvaluationContext.",
+      "acceptance": "year/month/day follow PDX >= comparison semantics."
+    },
+    {
+      "id": "stageA#pop-aggregate-conditions",
+      "title": "Country pop-aggregate conditions: consciousness, militancy, average_consciousness, average_militancy, ideology, dominant_issue",
+      "stage": "A",
+      "kind": "implement",
+      "scope": "medium (100-300 LOC)",
+      "status": "open",
+      "notes": "Corpus frequency: consciousness 595, militancy 557, average_consciousness 517, average_militancy 354, ideology 297, dominant_issue 202.",
+      "acceptance": "aggregates read from PopsAggregate on CountryInstance; deterministic iteration."
+    },
+    {
+      "id": "stageA#province-scope-conditions",
+      "title": "Province/state scope conditions: owner, province_id, state_scope, capital_scope, is_colonial, owns",
+      "stage": "A",
+      "kind": "implement",
+      "scope": "medium (100-300 LOC)",
+      "status": "open",
+      "notes": "Corpus frequency: owner 740, province_id 212, capital_scope 190, state_scope 127, is_colonial 250, owns 226.",
+      "acceptance": "context province scope used; province-id identifiers resolved via map definition."
+    },
+    {
+      "id": "stageA#global-flags",
+      "title": "Global flag condition (has_global_flag) via InstanceManager flag storage",
+      "stage": "A",
+      "kind": "implement",
+      "scope": "small (<100 LOC)",
+      "status": "open",
+      "notes": "Corpus frequency: has_global_flag 674.",
+      "acceptance": "reads InstanceManager global_flags; empty context evaluates false."
     },
     {
       "id": "stageB#effect-ir",
@@ -87,7 +161,9 @@
       "kind": "implement",
       "scope": "large (300-400 LOC)",
       "status": "open",
-      "depends_on": ["stageB#effect-ir"],
+      "depends_on": [
+        "stageB#effect-ir"
+      ],
       "acceptance": "execution respects corpus's most frequent effects; covered by tests."
     },
     {
@@ -97,7 +173,9 @@
       "kind": "implement",
       "scope": "large (300-400 LOC)",
       "status": "open",
-      "depends_on": ["stageB#effect-execution-batch-1"],
+      "depends_on": [
+        "stageB#effect-execution-batch-1"
+      ],
       "acceptance": "events fire from on_actions and MTTH deterministically from a seeded RNG."
     },
     {
@@ -107,7 +185,9 @@
       "kind": "implement",
       "scope": "medium (100-300 LOC)",
       "status": "open",
-      "depends_on": ["stageA#condition-node-evaluate"],
+      "depends_on": [
+        "stageA#condition-node-evaluate"
+      ],
       "acceptance": "decisions report visible/enabled state per country; execution applies effect IR."
     },
     {
@@ -117,7 +197,9 @@
       "kind": "implement",
       "scope": "large (300-400 LOC)",
       "status": "open",
-      "depends_on": ["stageB#effect-ir"],
+      "depends_on": [
+        "stageB#effect-ir"
+      ],
       "acceptance": "variable conditions/effects evaluate deterministically; event target scopes resolve."
     },
     {
@@ -136,7 +218,10 @@
       "kind": "implement",
       "scope": "large (300-400 LOC)",
       "status": "open",
-      "depends_on": ["stageC#quickjs-dependency", "stageB#effect-ir"],
+      "depends_on": [
+        "stageC#quickjs-dependency",
+        "stageB#effect-ir"
+      ],
       "acceptance": "generated JS evaluates the corpus; no raw doubles or Math.random reachable."
     },
     {
@@ -146,7 +231,9 @@
       "kind": "ui",
       "scope": "medium (100-300 LOC)",
       "status": "open",
-      "depends_on": ["stageC#quickjs-dependency"],
+      "depends_on": [
+        "stageC#quickjs-dependency"
+      ],
       "acceptance": "same engine in debug; breakpoints work from a browser; runaway scripts abort via step budget."
     },
     {
@@ -156,7 +243,9 @@
       "kind": "implement",
       "scope": "medium (100-300 LOC)",
       "status": "open",
-      "depends_on": ["stageC#ir-to-js-codegen"],
+      "depends_on": [
+        "stageC#ir-to-js-codegen"
+      ],
       "acceptance": "CI fails on any divergence between native and JS evaluation of the full corpus."
     }
   ]
