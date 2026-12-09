@@ -43,7 +43,7 @@
       "C",
       "X"
     ],
-    "items": 21
+    "items": 22
   },
   "items": [
     {
@@ -162,11 +162,12 @@
       "stage": "B",
       "kind": "implement",
       "scope": "large (300-400 LOC)",
-      "status": "open",
+      "status": "partial",
       "depends_on": [
         "stageB#effect-ir"
       ],
-      "acceptance": "execution respects corpus's most frequent effects; covered by tests."
+      "acceptance": "execution respects corpus's most frequent effects; covered by tests.",
+      "notes": "Executed: set/clr_country_flag, set/clr_province_flag, set/clr_global_flag, country_event/province_event (queued via ScriptExecutionContext with days= delay), add_core/remove_core, add_accepted_culture, set_variable, hidden_effect, THIS/FROM and any_/random_ scope-link effects. Remaining: prestige, badboy, add/remove_country_modifier - blocked on missing public state mutators (see stageB#runtime-state-mutators)."
     },
     {
       "id": "stageB#event-scheduler",
@@ -174,11 +175,12 @@
       "stage": "B",
       "kind": "implement",
       "scope": "large (300-400 LOC)",
-      "status": "open",
+      "status": "done",
       "depends_on": [
         "stageB#effect-execution-batch-1"
       ],
-      "acceptance": "events fire from on_actions and MTTH deterministically from a seeded RNG."
+      "acceptance": "events fire from on_actions and MTTH deterministically from a seeded RNG.",
+      "notes": "EventManager queue_event/tick_event_queue (FIFO, date-gated, nested events from effect execution, fire_only_once suppressed per country), pick_on_action_event (deterministic weighted pick), roll_mtth_event (trigger evaluation + triangular MTTH approximation MTTH/2 + uniform(0,MTTH)). Option selection (AI/UI) remains Stage C/UI."
     },
     {
       "id": "stageB#decision-availability",
@@ -186,11 +188,12 @@
       "stage": "B",
       "kind": "implement",
       "scope": "medium (100-300 LOC)",
-      "status": "open",
+      "status": "done",
       "depends_on": [
         "stageA#condition-node-evaluate"
       ],
-      "acceptance": "decisions report visible/enabled state per country; execution applies effect IR."
+      "acceptance": "decisions report visible/enabled state per country; execution applies effect IR.",
+      "notes": "Decision::is_potential_satisfied/is_allowed/evaluate_ai_will_do/execute; ConditionalWeight::evaluate implemented; covered end-to-end by parsed decision tests."
     },
     {
       "id": "stageB#variables-event-targets",
@@ -198,11 +201,12 @@
       "stage": "B",
       "kind": "implement",
       "scope": "large (300-400 LOC)",
-      "status": "open",
+      "status": "partial",
       "depends_on": [
         "stageB#effect-ir"
       ],
-      "acceptance": "variable conditions/effects evaluate deterministically; event target scopes resolve."
+      "acceptance": "variable conditions/effects evaluate deterministically; event target scopes resolve.",
+      "notes": "Done: CountryInstance::set_script_variable (script_variables storage) + set_variable effect; hidden_effect executes. Remaining: check_variable condition (COMPLEX value), add/subtract/multiply/divide variable effects, event targets (save_event_target_as/event_target)."
     },
     {
       "id": "stageC#quickjs-dependency",
@@ -271,6 +275,19 @@
       ],
       "notes": "Registry currently curates 48 effects by corpus frequency. Remaining effects parse as parameter containers and are logged when executed; per-effect schemas (name/duration, id/days, who/value) belong here.",
       "acceptance": "every effect key used by the vanilla corpus is registered with its scope and parameter schema; corpus sweep reports zero unregistered effect keys."
+    },
+    {
+      "id": "stageB#runtime-state-mutators",
+      "title": "Public state mutators for prestige, badboy and country modifiers",
+      "stage": "B",
+      "kind": "implement",
+      "scope": "medium (100-300 LOC)",
+      "status": "open",
+      "depends_on": [
+        "stageB#effect-execution-batch-1"
+      ],
+      "notes": "prestige is a MutableState with no public setter; badboy is only a modifier effect; event_modifiers has no add API. These block the prestige/badboy/add_country_modifier effects.",
+      "acceptance": "effects update prestige/badboy/modifiers through public CountryInstance APIs; covered by tests in the headless harness."
     }
   ]
 }
