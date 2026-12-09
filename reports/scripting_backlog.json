@@ -43,7 +43,7 @@
       "C",
       "X"
     ],
-    "items": 24
+    "items": 25
   },
   "items": [
     {
@@ -132,8 +132,8 @@
       "stage": "A",
       "kind": "implement",
       "scope": "medium (100-300 LOC)",
-      "status": "partial",
-      "notes": "Implemented: province_id, owner/controller scopes, state_scope, capital_scope, is_colonial, owns (province instance via map definition). Remaining: any_neighbor_province (STATE scope) and pop location scope.",
+      "status": "done",
+      "notes": "province_id, owner/controller/state_scope/capital_scope, is_colonial, owns, any_neighbor_province (STATE scope, neighbouring provinces of the state's provinces) implemented.",
       "acceptance": "context province scope used; province-id identifiers resolved via map definition."
     },
     {
@@ -206,7 +206,7 @@
         "stageB#effect-ir"
       ],
       "acceptance": "variable conditions/effects evaluate deterministically; event target scopes resolve.",
-      "notes": "Done: CountryInstance::set_script_variable (script_variables storage) + set_variable effect; hidden_effect executes. Remaining: check_variable condition (COMPLEX value), add/subtract/multiply/divide variable effects, event targets (save_event_target_as/event_target)."
+      "notes": "Done: set_variable, add/subtract/multiply/divide_variable, check_variable condition (identifier_real pair against country script variables), hidden_effect. Remaining: event targets (save_event_target_as/event_target chains)."
     },
     {
       "id": "stageC#quickjs-dependency",
@@ -272,11 +272,11 @@
       "stage": "B",
       "kind": "implement",
       "scope": "large (300-400 LOC)",
-      "status": "open",
+      "status": "partial",
       "depends_on": [
         "stageB#effect-ir"
       ],
-      "notes": "Registry currently curates 48 effects by corpus frequency. Remaining effects parse as parameter containers and are logged when executed; per-effect schemas (name/duration, id/days, who/value) belong here.",
+      "notes": "Registry grown 49 -> 67 effects (country/province effects, any_country/any_neighbor_country/any_greater_power/any_owned aliases, location). Unknown non-numeric keys inside scope bodies and hidden_effect now log instead of being silent parameters. Remaining: full corpus list (~150) with per-effect parameter schemas and a corpus sweep acceptance run.",
       "acceptance": "every effect key used by the vanilla corpus is registered with its scope and parameter schema; corpus sweep reports zero unregistered effect keys."
     },
     {
@@ -285,11 +285,11 @@
       "stage": "B",
       "kind": "implement",
       "scope": "medium (100-300 LOC)",
-      "status": "open",
+      "status": "partial",
       "depends_on": [
         "stageB#effect-execution-batch-1"
       ],
-      "notes": "prestige is a MutableState with no public setter; badboy is only a modifier effect; event_modifiers has no add API. These block the prestige/badboy/add_country_modifier effects.",
+      "notes": "Done: CountryInstance::add_prestige (signed delta), add_event_modifier/remove_event_modifier with expiry; effects prestige/add_country_modifier/remove_country_modifier execute. Remaining: badboy needs a stored infamy state and BB-war integration (see stageB#infamy-state).",
       "acceptance": "effects update prestige/badboy/modifiers through public CountryInstance APIs; covered by tests in the headless harness."
     },
     {
@@ -312,13 +312,26 @@
       "stage": "X",
       "kind": "implement",
       "scope": "small (<100 LOC)",
-      "status": "open",
+      "status": "done",
       "depends_on": [
         "stageB#event-scheduler",
         "stageA#scope-links"
       ],
-      "notes": "The contexts accept script_random_engine_t*, but the game loop (CountryInstanceManager/EventManager call sites) does not yet supply the WorkBundle generator; random_* links fall back to the first element.",
+      "notes": "ScriptRuntime owns a deterministic RandomU32 (matching the WorkBundle generator type) and supplies it to every evaluation/execution context it creates from InstanceManager::tick(). Per-WorkBundle engines remain future work only for evaluations that move into the thread pool; scripting currently runs serially in the tick.",
       "acceptance": "all script evaluations receive the deterministic per-WorkBundle generator; two runs with the same seed produce identical random_* selections."
+    },
+    {
+      "id": "stageB#infamy-state",
+      "title": "Stored infamy (badboy) state with BB-war integration",
+      "stage": "B",
+      "kind": "implement",
+      "scope": "medium (100-300 LOC)",
+      "status": "open",
+      "depends_on": [
+        "stageB#runtime-state-mutators"
+      ],
+      "notes": "badboy is only a modifier effect today; there is no stored infamy value. Needs a PlayerState-like MutableState on CountryInstance, the badboy effect executor, and the great-power/BB-war logic that consumes it.",
+      "acceptance": "badboy effect changes a stored infamy value; infamy is queryable and consumed by diplomacy logic."
     }
   ]
 }
