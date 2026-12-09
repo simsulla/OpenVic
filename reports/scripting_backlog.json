@@ -43,7 +43,7 @@
       "C",
       "X"
     ],
-    "items": 23
+    "items": 24
   },
   "items": [
     {
@@ -250,11 +250,12 @@
       "stage": "X",
       "kind": "implement",
       "scope": "medium (100-300 LOC)",
-      "status": "open",
+      "status": "partial",
       "depends_on": [
         "stageC#ir-to-js-codegen"
       ],
-      "acceptance": "CI fails on any divergence between native and JS evaluation of the full corpus."
+      "acceptance": "CI fails on any divergence between native and JS evaluation of the full corpus.",
+      "notes": "Done: redistributable corpus fixtures (tests/fixtures/scripts/{triggers,effects}.txt), Stage X determinism harness (native evaluation self-consistency, two-run parse+codegen self-diff, trace-mode equivalence), script trace mode on ScriptEvaluationContext. Remaining: engine-executed JS parity, which needs the QuickJS host bindings (stageC#script-engine-host-bindings) and the game-loop RNG wiring."
     },
     {
       "id": "stageA#condition-script-evaluate",
@@ -304,6 +305,20 @@
       ],
       "notes": "Wraps QuickJS: per-thread JSContext, installs OV.c/scope/scopeAll/from/fx/e/eScope host functions backed by the native evaluator/executor, forbids Math.random and exposes the injected deterministic RNG, sets an interrupt budget.",
       "acceptance": "generated JS for a parsed trigger evaluates identically to the native ConditionScript::evaluate for empty/simple scopes."
+    },
+    {
+      "id": "stageX#game-loop-rng-wiring",
+      "title": "Thread the per-WorkBundle RNG into ScriptEvaluationContext/ScriptExecutionContext at every call site",
+      "stage": "X",
+      "kind": "implement",
+      "scope": "small (<100 LOC)",
+      "status": "open",
+      "depends_on": [
+        "stageB#event-scheduler",
+        "stageA#scope-links"
+      ],
+      "notes": "The contexts accept script_random_engine_t*, but the game loop (CountryInstanceManager/EventManager call sites) does not yet supply the WorkBundle generator; random_* links fall back to the first element.",
+      "acceptance": "all script evaluations receive the deterministic per-WorkBundle generator; two runs with the same seed produce identical random_* selections."
     }
   ]
 }
