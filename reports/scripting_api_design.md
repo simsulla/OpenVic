@@ -112,12 +112,12 @@ Yes, but only if the API surface is designed around it (it cannot be retrofitted
 
 ## 7. Staged plan
 
-| Stage | Deliverable | Acceptance |
-|---|---|---|
-| **A** | Native trigger interpreter: `ScriptEvaluationContext`, evaluator dispatch on `Condition`, `ConditionNode::evaluate`, batch 1 counterparts (~high-frequency country-scope conditions), tests | library builds on all presets; snitch tests cover group logic + batch 1 |
-| **B** | Effect IR + native effect execution; event scheduler (MTTH, `days=` delays, `on_action` pulses); decision availability; variables/event targets (AHD/HoD) | decisions enable/disable and events fire correctly on a loaded vanilla game |
-| **C** | QuickJS frontend: IR → JS codegen, host API, fixed-point/RNG bindings, inspector debug mode, native-vs-JS snapshot harness | corpus snapshot parity; determinism CI green |
-| **X** | Cross-cutting: RNG threading, trace mode, corpus regression fixtures, docs | — |
+| Stage | Deliverable | Acceptance | Status |
+|---|---|---|---|
+| **A** | Native trigger interpreter: `ScriptEvaluationContext`, evaluator dispatch on `Condition`, `ConditionNode::evaluate`, scope links, date/pop/province/global-flag conditions, `ConditionScript::evaluate` | library builds on all presets; snitch tests cover group logic + evaluators | **Done** — 10 snitch cases; residual: COMPLEX-value conditions (ideology, dominant_issue), any_neighbor_province/location, data-backed fixture blocked by design (see backlog) |
+| **B** | Effect IR + native effect execution; event scheduler (MTTH, `days=` delays, `on_action` pulses); decision availability; variables/event targets (AHD/HoD) | decisions enable/disable and events fire correctly on a loaded vanilla game | Not started |
+| **C** | QuickJS frontend: IR → JS codegen, host API, fixed-point/RNG bindings, inspector debug mode, native-vs-JS snapshot harness | corpus snapshot parity; determinism CI green | Not started |
+| **X** | Cross-cutting: RNG threading, trace mode, corpus regression fixtures, docs | — | Not started |
 
 Deferred: `on_actions` execution and other `common/` semi-scripts (pop_types, rebel_types,
 issues, reforms, triggered_modifiers) — revisit after Stage B defines the scheduler.

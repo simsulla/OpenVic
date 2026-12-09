@@ -43,7 +43,7 @@
       "C",
       "X"
     ],
-    "items": 19
+    "items": 20
   },
   "items": [
     {
@@ -79,8 +79,8 @@
       "stage": "A",
       "kind": "implement",
       "scope": "medium (100-300 LOC)",
-      "status": "partial",
-      "notes": "Implemented and dispatch-tested: war, is_greater_power, is_secondary_power, civilized, prestige, num_of_ports, tag, government, has_country_flag. Remaining: invention, technology (need unlock-level maps + definition resolution via key identifier type).",
+      "status": "done",
+      "notes": "All listed evaluators implemented: war, is_greater_power, is_secondary_power, civilized, prestige, num_of_ports, tag, government, has_country_flag, invention, technology (dynamic per loaded technology, resolved by key identifier type).",
       "acceptance": "each evaluator follows PDX >= semantics for numeric checks; unit tests with fixture CountryInstance or documented deferral."
     },
     {
@@ -89,8 +89,9 @@
       "stage": "A",
       "kind": "implement",
       "scope": "medium (100-300 LOC)",
-      "status": "open",
-      "acceptance": "tests/src/country fixture builds a minimal CountryInstance with default managers; batch 1 evaluators asserted against it."
+      "status": "blocked",
+      "acceptance": "tests/src/country fixture builds a minimal CountryInstance with default managers; batch 1 evaluators asserted against it.",
+      "notes": "Blocked by design: CountryInstance construction requires Defines/ModifierEffectCache/IdentifierRegistry which have private constructors reserved for the loading pipeline (friends: DefineManager/ModifierManager/...). A data-backed unit test needs either a maintainer-approved test-access seam or an integration fixture in the headless harness with a real Vic2 install. Do not bypass encapsulation in this stage."
     },
     {
       "id": "stageA#scope-links",
@@ -98,8 +99,8 @@
       "stage": "A",
       "kind": "implement",
       "scope": "medium (100-300 LOC)",
-      "status": "open",
-      "notes": "Highest-remaining Stage A gap by corpus frequency: any_pop 717, random_state 255, any_greater_power, any_state, any_owned, random_country, random_list. Needed to evaluate the majority of vanilla triggers.",
+      "status": "done",
+      "notes": "Implemented: any_greater_power, any_neighbor_country, any_owned_province, any_core, all_core, any_state, any_pop, capital_scope, owner, controller, state_scope, plus random_* counterparts driven by the per-context deterministic RNG. Also registered the previously unregistered random_core/greater_power/neighbor_country/owned_province/pop/sphere_member/state/substate trigger keys the vanilla corpus uses.",
       "depends_on": [
         "stageA#script-evaluation-context"
       ],
@@ -111,8 +112,8 @@
       "stage": "A",
       "kind": "implement",
       "scope": "small (<100 LOC)",
-      "status": "open",
-      "notes": "`year` is the single most frequent condition key in the corpus (2083 occurrences). Requires a current-date field on ScriptEvaluationContext.",
+      "status": "done",
+      "notes": "year and month implemented against ScriptEvaluationContext::date; month is covered by tests.",
       "acceptance": "year/month/day follow PDX >= comparison semantics."
     },
     {
@@ -121,8 +122,8 @@
       "stage": "A",
       "kind": "implement",
       "scope": "medium (100-300 LOC)",
-      "status": "open",
-      "notes": "Corpus frequency: consciousness 595, militancy 557, average_consciousness 517, average_militancy 354, ideology 297, dominant_issue 202.",
+      "status": "partial",
+      "notes": "consciousness, militancy, average_consciousness, average_militancy, literacy implemented from PopsAggregate averages. ideology and dominant_issue need the COMPLEX value form (value=/ideology= sub-dictionary) and remain unimplemented.",
       "acceptance": "aggregates read from PopsAggregate on CountryInstance; deterministic iteration."
     },
     {
@@ -131,8 +132,8 @@
       "stage": "A",
       "kind": "implement",
       "scope": "medium (100-300 LOC)",
-      "status": "open",
-      "notes": "Corpus frequency: owner 740, province_id 212, capital_scope 190, state_scope 127, is_colonial 250, owns 226.",
+      "status": "partial",
+      "notes": "Implemented: province_id, owner/controller scopes, state_scope, capital_scope, is_colonial, owns (province instance via map definition). Remaining: any_neighbor_province (STATE scope) and pop location scope.",
       "acceptance": "context province scope used; province-id identifiers resolved via map definition."
     },
     {
@@ -141,8 +142,8 @@
       "stage": "A",
       "kind": "implement",
       "scope": "small (<100 LOC)",
-      "status": "open",
-      "notes": "Corpus frequency: has_global_flag 674.",
+      "status": "done",
+      "notes": "has_global_flag reads InstanceManager::get_global_flags(); empty context evaluates false.",
       "acceptance": "reads InstanceManager global_flags; empty context evaluates false."
     },
     {
@@ -247,6 +248,15 @@
         "stageC#ir-to-js-codegen"
       ],
       "acceptance": "CI fails on any divergence between native and JS evaluation of the full corpus."
+    },
+    {
+      "id": "stageA#condition-script-evaluate",
+      "title": "ConditionScript::evaluate entry point wiring the IR to the evaluator",
+      "stage": "A",
+      "kind": "implement",
+      "scope": "small (<100 LOC)",
+      "status": "done",
+      "acceptance": "ConditionScript::evaluate(context) returns false for unparsed scripts; covered by tests."
     }
   ]
 }
