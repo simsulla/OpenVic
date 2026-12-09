@@ -43,7 +43,7 @@
       "C",
       "X"
     ],
-    "items": 20
+    "items": 21
   },
   "items": [
     {
@@ -152,8 +152,9 @@
       "stage": "B",
       "kind": "implement",
       "scope": "large (300-400 LOC)",
-      "status": "open",
-      "acceptance": "effect bodies in events/decisions parse into a validated IR; no silent drops for used effect keys."
+      "status": "done",
+      "acceptance": "effect bodies in events/decisions parse into a validated IR; no silent drops for used effect keys.",
+      "notes": "EffectNode IR (effect ref, scalar value, ordered entries, parsed limit) + EffectManager registry (48 curated effects with scope/scope_change) + parser wired into EffectScript and Dataloader::load_defines. Nested scope effects, parameter dictionaries and limit blocks are parsed; unknown keys inside effect bodies are kept as parameters."
     },
     {
       "id": "stageB#effect-execution-batch-1",
@@ -257,6 +258,19 @@
       "scope": "small (<100 LOC)",
       "status": "done",
       "acceptance": "ConditionScript::evaluate(context) returns false for unparsed scripts; covered by tests."
+    },
+    {
+      "id": "stageB#effect-registry-coverage",
+      "title": "Expand the effect registry to full corpus coverage with per-effect parameter schemas",
+      "stage": "B",
+      "kind": "implement",
+      "scope": "large (300-400 LOC)",
+      "status": "open",
+      "depends_on": [
+        "stageB#effect-ir"
+      ],
+      "notes": "Registry currently curates 48 effects by corpus frequency. Remaining effects parse as parameter containers and are logged when executed; per-effect schemas (name/duration, id/days, who/value) belong here.",
+      "acceptance": "every effect key used by the vanilla corpus is registered with its scope and parameter schema; corpus sweep reports zero unregistered effect keys."
     }
   ]
 }

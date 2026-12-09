@@ -115,7 +115,7 @@ Yes, but only if the API surface is designed around it (it cannot be retrofitted
 | Stage | Deliverable | Acceptance | Status |
 |---|---|---|---|
 | **A** | Native trigger interpreter: `ScriptEvaluationContext`, evaluator dispatch on `Condition`, `ConditionNode::evaluate`, scope links, date/pop/province/global-flag conditions, `ConditionScript::evaluate` | library builds on all presets; snitch tests cover group logic + evaluators | **Done** — 10 snitch cases; residual: COMPLEX-value conditions (ideology, dominant_issue), any_neighbor_province/location, data-backed fixture blocked by design (see backlog) |
-| **B** | Effect IR + native effect execution; event scheduler (MTTH, `days=` delays, `on_action` pulses); decision availability; variables/event targets (AHD/HoD) | decisions enable/disable and events fire correctly on a loaded vanilla game | Not started |
+| **B** | Effect IR + native effect execution; event scheduler (MTTH, `days=` delays, `on_action` pulses); decision availability; variables/event targets (AHD/HoD) | decisions enable/disable and events fire correctly on a loaded vanilla game | **In progress** — effect IR/registry/parser done (48 effects, nested scopes, `limit`); execution batch 1, scheduler and decision availability pending |
 | **C** | QuickJS frontend: IR → JS codegen, host API, fixed-point/RNG bindings, inspector debug mode, native-vs-JS snapshot harness | corpus snapshot parity; determinism CI green | Not started |
 | **X** | Cross-cutting: RNG threading, trace mode, corpus regression fixtures, docs | — | Not started |
 
