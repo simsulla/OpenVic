@@ -1,0 +1,163 @@
+{
+  "schema": "openvic.scripting-backlog/1",
+  "phase": "Script Execution API (PDX -> Native -> QuickJS)",
+  "design": "reports/scripting_api_design.md",
+  "corpus": {
+    "vic2_dir": "/Users/seto/Desktop/src/simsulla/Victoria2",
+    "decisions": { "files": 29, "items": 151 },
+    "events": { "files": 82, "country_events": 910, "province_events": 182 },
+    "on_actions": { "status": "deferred", "items": 20, "translatable": false },
+    "distinct_keys": 719,
+    "scope_keys": [
+      "any_country", "any_greater_power", "any_neighbor_country", "any_neighbor_province",
+      "any_owned", "any_owned_province", "any_pop", "any_state", "random_country",
+      "random_list", "random_owned", "random_pop", "random_province", "random_state"
+    ]
+  },
+  "summary": { "stages": ["A", "B", "C", "X"], "items": 15 },
+  "items": [
+    {
+      "id": "stageA#script-evaluation-context",
+      "title": "ScriptEvaluationContext (this/from scope variant, definition + instance manager refs)",
+      "stage": "A",
+      "kind": "implement",
+      "scope": "small (<100 LOC)",
+      "status": "done",
+      "acceptance": "Header compiles into openvic-simulation without Godot types; accessors return nullptr for mismatched scope."
+    },
+    {
+      "id": "stageA#condition-node-evaluate",
+      "title": "ConditionNode::evaluate + logical group semantics (NOT/OR/AND), invalid-node and missing-evaluator fallbacks",
+      "stage": "A",
+      "kind": "implement",
+      "scope": "small (<100 LOC)",
+      "status": "done",
+      "acceptance": "snitch tests cover NOT/OR/AND truth tables, invalid node -> false, evaluator-less node -> false with warning."
+    },
+    {
+      "id": "stageA#condition-evaluator-dispatch",
+      "title": "condition_evaluator_t dispatch on Condition + identifier/identifier-type resolver in add_condition",
+      "stage": "A",
+      "kind": "implement",
+      "scope": "small (<100 LOC)",
+      "status": "done",
+      "acceptance": "add_condition call sites unchanged; imported identifier conditions (technologies) resolve to their evaluator by key identifier type."
+    },
+    {
+      "id": "stageA#country-condition-batch-1",
+      "title": "Batch 1 country-scope evaluators: war, is_greater_power, is_secondary_power, civilized, prestige, num_of_ports, tag, government, has_country_flag, invention, technology",
+      "stage": "A",
+      "kind": "implement",
+      "scope": "medium (100-300 LOC)",
+      "status": "in-progress",
+      "acceptance": "each evaluator follows PDX >= semantics for numeric checks; unit tests with fixture CountryInstance or documented deferral."
+    },
+    {
+      "id": "stageA#country-fixture-tests",
+      "title": "CountryInstance test fixture enabling evaluator tests (current blocker for data-backed condition tests)",
+      "stage": "A",
+      "kind": "implement",
+      "scope": "medium (100-300 LOC)",
+      "status": "open",
+      "acceptance": "tests/src/country fixture builds a minimal CountryInstance with default managers; batch 1 evaluators asserted against it."
+    },
+    {
+      "id": "stageA#scope-links",
+      "title": "Scope-link evaluation: any_/random_/every_ scope changes and province-id/tag scope keys",
+      "stage": "A",
+      "kind": "implement",
+      "scope": "medium (100-300 LOC)",
+      "status": "open",
+      "depends_on": ["stageA#script-evaluation-context"],
+      "acceptance": "any_greater_power/any_owned evaluate with stable iteration order; deterministic RNG used for random_*."
+    },
+    {
+      "id": "stageB#effect-ir",
+      "title": "EffectNode IR + EffectScript parse (replaces TODO stub) with scope/identifier resolution",
+      "stage": "B",
+      "kind": "implement",
+      "scope": "large (300-400 LOC)",
+      "status": "open",
+      "acceptance": "effect bodies in events/decisions parse into a validated IR; no silent drops for used effect keys."
+    },
+    {
+      "id": "stageB#effect-execution-batch-1",
+      "title": "Native effect execution batch 1: flags, modifiers, prestige/badboy, country_event/province_event, add_core/remove_core, add_accepted_culture",
+      "stage": "B",
+      "kind": "implement",
+      "scope": "large (300-400 LOC)",
+      "status": "open",
+      "depends_on": ["stageB#effect-ir"],
+      "acceptance": "execution respects corpus's most frequent effects; covered by tests."
+    },
+    {
+      "id": "stageB#event-scheduler",
+      "title": "Event scheduler: MTTH rolls, days= delays, on_action pulses, fire_only_once/major bookkeeping",
+      "stage": "B",
+      "kind": "implement",
+      "scope": "large (300-400 LOC)",
+      "status": "open",
+      "depends_on": ["stageB#effect-execution-batch-1"],
+      "acceptance": "events fire from on_actions and MTTH deterministically from a seeded RNG."
+    },
+    {
+      "id": "stageB#decision-availability",
+      "title": "Decision availability: potential/allow evaluation + ai_will_do weighting",
+      "stage": "B",
+      "kind": "implement",
+      "scope": "medium (100-300 LOC)",
+      "status": "open",
+      "depends_on": ["stageA#condition-node-evaluate"],
+      "acceptance": "decisions report visible/enabled state per country; execution applies effect IR."
+    },
+    {
+      "id": "stageB#variables-event-targets",
+      "title": "AHD/HoD features: script variables (add/check/export), event targets, hidden_effect",
+      "stage": "B",
+      "kind": "implement",
+      "scope": "large (300-400 LOC)",
+      "status": "open",
+      "depends_on": ["stageB#effect-ir"],
+      "acceptance": "variable conditions/effects evaluate deterministically; event target scopes resolve."
+    },
+    {
+      "id": "stageC#quickjs-dependency",
+      "title": "QuickJS (quickjs-ng) sibling dependency wired for openvic-simulation with -fno-exceptions/-fno-rtti hosts",
+      "stage": "C",
+      "kind": "implement",
+      "scope": "medium (100-300 LOC)",
+      "status": "open",
+      "acceptance": "all platform presets configure (macOS universal, Linux, MSVC, MinGW)."
+    },
+    {
+      "id": "stageC#ir-to-js-codegen",
+      "title": "ConditionNode/EffectNode -> JS codegen + host API (fixed-point Fixed wrapper, injected Random, array-only iteration)",
+      "stage": "C",
+      "kind": "implement",
+      "scope": "large (300-400 LOC)",
+      "status": "open",
+      "depends_on": ["stageC#quickjs-dependency", "stageB#effect-ir"],
+      "acceptance": "generated JS evaluates the corpus; no raw doubles or Math.random reachable."
+    },
+    {
+      "id": "stageC#inspector-debug-mode",
+      "title": "Debug inspector: loopback-only listener, token path, self-served debugger page, interrupt budget",
+      "stage": "C",
+      "kind": "ui",
+      "scope": "medium (100-300 LOC)",
+      "status": "open",
+      "depends_on": ["stageC#quickjs-dependency"],
+      "acceptance": "same engine in debug; breakpoints work from a browser; runaway scripts abort via step budget."
+    },
+    {
+      "id": "stageX#native-js-parity-harness",
+      "title": "Native vs JS corpus snapshot parity + determinism CI (two-run self-diff)",
+      "stage": "X",
+      "kind": "implement",
+      "scope": "medium (100-300 LOC)",
+      "status": "open",
+      "depends_on": ["stageC#ir-to-js-codegen"],
+      "acceptance": "CI fails on any divergence between native and JS evaluation of the full corpus."
+    }
+  ]
+}
