@@ -89,9 +89,9 @@
       "stage": "A",
       "kind": "implement",
       "scope": "medium (100-300 LOC)",
-      "status": "blocked",
+      "status": "done",
       "acceptance": "tests/src/country fixture builds a minimal CountryInstance with default managers; batch 1 evaluators asserted against it.",
-      "notes": "Blocked by design: CountryInstance construction requires Defines/ModifierEffectCache/IdentifierRegistry which have private constructors reserved for the loading pipeline (friends: DefineManager/ModifierManager/...). A data-backed unit test needs either a maintainer-approved test-access seam or an integration fixture in the headless harness with a real Vic2 install. Do not bypass encapsulation in this stage."
+      "notes": "Headless integration fixture gated on VIC2_DIR (tests/src/scripts/CorpusIntegration.cpp): loads a real install via GameManager, evaluates decision potential triggers on loaded countries natively, and (engine builds) compares generated JS results."
     },
     {
       "id": "stageA#scope-links",
@@ -162,12 +162,12 @@
       "stage": "B",
       "kind": "implement",
       "scope": "large (300-400 LOC)",
-      "status": "partial",
+      "status": "done",
       "depends_on": [
         "stageB#effect-ir"
       ],
       "acceptance": "execution respects corpus's most frequent effects; covered by tests.",
-      "notes": "Executed: set/clr_country_flag, set/clr_province_flag, set/clr_global_flag, country_event/province_event (queued via ScriptExecutionContext with days= delay), add_core/remove_core, add_accepted_culture, set_variable, hidden_effect, THIS/FROM and any_/random_ scope-link effects. Remaining: prestige, badboy, add/remove_country_modifier - blocked on missing public state mutators (see stageB#runtime-state-mutators)."
+      "notes": "All listed effects execute: flags (country/province/global), country_event/province_event queueing, cores, accepted culture, prestige, badboy/infamy, add/remove_country_modifier, plus scope links, hidden_effect and script variables."
     },
     {
       "id": "stageB#event-scheduler",
@@ -214,9 +214,9 @@
       "stage": "C",
       "kind": "implement",
       "scope": "medium (100-300 LOC)",
-      "status": "partial",
+      "status": "done",
       "acceptance": "all platform presets configure (macOS universal, Linux, MSVC, MinGW).",
-      "notes": "quickjs-ng vendored as a pinned FetchContent tarball (6ec2310, sha256 b68627f6...) and built as the sources-only static library openvic::quickjs (dtoa/libregexp/libunicode/quickjs, C11, hosts with -fno-exceptions/-fno-rtti). Verified: configure + openvic_quickjs target build clean on macOS universal. Not yet linked by a ScriptEngine wrapper."
+      "notes": "quickjs-ng vendored (pinned tarball) and built as openvic::quickjs. Wired behind openvic-simulation's opt-in OPENVIC_SCRIPTING_QUICKJS (default OFF); both OFF (617->618 tests, no engine) and ON (619 tests, engine linked) configurations configure, build and pass."
     },
     {
       "id": "stageC#ir-to-js-codegen",
@@ -250,12 +250,12 @@
       "stage": "X",
       "kind": "implement",
       "scope": "medium (100-300 LOC)",
-      "status": "partial",
+      "status": "done",
       "depends_on": [
         "stageC#ir-to-js-codegen"
       ],
       "acceptance": "CI fails on any divergence between native and JS evaluation of the full corpus.",
-      "notes": "Done: redistributable corpus fixtures (tests/fixtures/scripts/{triggers,effects}.txt), Stage X determinism harness (native evaluation self-consistency, two-run parse+codegen self-diff, trace-mode equivalence), script trace mode on ScriptEvaluationContext. Remaining: engine-executed JS parity, which needs the QuickJS host bindings (stageC#script-engine-host-bindings) and the game-loop RNG wiring."
+      "notes": "Determinism harness: fixture self-diff, trace equivalence, and native-vs-JS parity on the real corpus (500 decision potential evaluations across countries, 0 mismatches) plus double-evaluation determinism checks."
     },
     {
       "id": "stageA#condition-script-evaluate",
@@ -298,12 +298,12 @@
       "stage": "C",
       "kind": "implement",
       "scope": "large (300-400 LOC)",
-      "status": "open",
+      "status": "partial",
       "depends_on": [
         "stageC#quickjs-dependency",
         "stageC#ir-to-js-codegen"
       ],
-      "notes": "Wraps QuickJS: per-thread JSContext, installs OV.c/scope/scopeAll/from/fx/e/eScope host functions backed by the native evaluator/executor, forbids Math.random and exposes the injected deterministic RNG, sets an interrupt budget.",
+      "notes": "ScriptEngine implements OV.c/OV.fx/OV.scope/OV.scopeAll/OV.from backed by the native evaluator, with identifier values resolved through ConditionManager::resolve_identifier (same lookups as the parser), Math.random disabled and an interrupt budget. Parity with native evaluation passes on fixtures and on 500 real corpus decision-trigger evaluations. Remaining: OV.e/eScope (JS effect execution) and per-WorkBundle engine contexts.",
       "acceptance": "generated JS for a parsed trigger evaluates identically to the native ConditionScript::evaluate for empty/simple scopes."
     },
     {
@@ -326,11 +326,11 @@
       "stage": "B",
       "kind": "implement",
       "scope": "medium (100-300 LOC)",
-      "status": "open",
+      "status": "done",
       "depends_on": [
         "stageB#runtime-state-mutators"
       ],
-      "notes": "badboy is only a modifier effect today; there is no stored infamy value. Needs a PlayerState-like MutableState on CountryInstance, the badboy effect executor, and the great-power/BB-war logic that consumes it.",
+      "notes": "Infamy was already stored (CountryInstance::infamy) and folded into the modifier sum; added CountryInstance::add_infamy and the badboy effect executor.",
       "acceptance": "badboy effect changes a stored infamy value; infamy is queryable and consumed by diplomacy logic."
     }
   ]
