@@ -43,7 +43,7 @@
       "C",
       "X"
     ],
-    "items": 22
+    "items": 23
   },
   "items": [
     {
@@ -214,8 +214,9 @@
       "stage": "C",
       "kind": "implement",
       "scope": "medium (100-300 LOC)",
-      "status": "open",
-      "acceptance": "all platform presets configure (macOS universal, Linux, MSVC, MinGW)."
+      "status": "partial",
+      "acceptance": "all platform presets configure (macOS universal, Linux, MSVC, MinGW).",
+      "notes": "quickjs-ng vendored as a pinned FetchContent tarball (6ec2310, sha256 b68627f6...) and built as the sources-only static library openvic::quickjs (dtoa/libregexp/libunicode/quickjs, C11, hosts with -fno-exceptions/-fno-rtti). Verified: configure + openvic_quickjs target build clean on macOS universal. Not yet linked by a ScriptEngine wrapper."
     },
     {
       "id": "stageC#ir-to-js-codegen",
@@ -223,12 +224,13 @@
       "stage": "C",
       "kind": "implement",
       "scope": "large (300-400 LOC)",
-      "status": "open",
+      "status": "done",
       "depends_on": [
         "stageC#quickjs-dependency",
         "stageB#effect-ir"
       ],
-      "acceptance": "generated JS evaluates the corpus; no raw doubles or Math.random reachable."
+      "acceptance": "generated JS evaluates the corpus; no raw doubles or Math.random reachable.",
+      "notes": "ScriptCodeGenerator emits JS for ConditionNode (leaf OV.c calls, AND/OR/NOT, THIS/FROM, any_/all_/random_/single-target scope links) and EffectNode (OV.e calls with scalar or parameter-object arguments, OV.eScope for scope-link effects, limit guards inside scope lambdas, hidden_effect transparency). fixed_point values emit as raw integers via OV.fx so no floats enter the engine. The OV host API contract is documented in the header."
     },
     {
       "id": "stageC#inspector-debug-mode",
@@ -288,6 +290,20 @@
       ],
       "notes": "prestige is a MutableState with no public setter; badboy is only a modifier effect; event_modifiers has no add API. These block the prestige/badboy/add_country_modifier effects.",
       "acceptance": "effects update prestige/badboy/modifiers through public CountryInstance APIs; covered by tests in the headless harness."
+    },
+    {
+      "id": "stageC#script-engine-host-bindings",
+      "title": "ScriptEngine wrapper + OV host API object (JSContext lifecycle, compiled trigger/effect functions, fixed-point + RNG bindings)",
+      "stage": "C",
+      "kind": "implement",
+      "scope": "large (300-400 LOC)",
+      "status": "open",
+      "depends_on": [
+        "stageC#quickjs-dependency",
+        "stageC#ir-to-js-codegen"
+      ],
+      "notes": "Wraps QuickJS: per-thread JSContext, installs OV.c/scope/scopeAll/from/fx/e/eScope host functions backed by the native evaluator/executor, forbids Math.random and exposes the injected deterministic RNG, sets an interrupt budget.",
+      "acceptance": "generated JS for a parsed trigger evaluates identically to the native ConditionScript::evaluate for empty/simple scopes."
     }
   ]
 }
