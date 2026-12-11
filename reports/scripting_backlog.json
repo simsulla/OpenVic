@@ -238,11 +238,12 @@
 			"stage": "C",
 			"kind": "ui",
 			"scope": "medium (100-300 LOC)",
-			"status": "open",
+			"status": "done",
 			"depends_on": [
 				"stageC#quickjs-dependency"
 			],
-			"acceptance": "same engine in debug; breakpoints work from a browser; runaway scripts abort via step budget."
+			"acceptance": "same engine in debug; breakpoints work from a browser; runaway scripts abort via step budget.",
+			"notes": "Done for the library side. ScriptEngine gained inspector hooks (`set_trace`, `set_instruction_budget` where <= 0 means unlimited, `request_break`/`consume_break`) and the interrupt handler now honours the configured budget and one-shot breaks. ScriptInspector is the token-gated command surface a transport drives: a per-session token is generated from a RandomU32, unauthenticated sessions cannot steer the engine, and it handles `auth`/`trace on|off`/`budget <n>`/`break`/`status`/`quit`. Tests cover token gating, budget and break toggles, and prove that both a tight budget and a break request abort a runaway loop (quickjs reports \"interrupted\"). The transport (loopback socket) and the browser-facing UI are tracked separately in stageC#inspector-transport-ui."
 		},
 		{
 			"id": "stageX#native-js-parity-harness",
@@ -381,6 +382,19 @@
 			],
 			"acceptance": "each effect listed here executes once its subsystem lands; until then execution logs the registered-but-unimplemented warning and never drops silently.",
 			"notes": "Corpus-used effects still without an executor, grouped by the model work they need: war/diplomacy - war (161), add_casus_belli (9), release_vassal (7), inherit (10), annex_to (4), leave_* (needs the war and subject models); map mutation - reduce_pop (43), change_province_name (19), change_region_name (5), infrastructure (4), move_pop (1) (need mutable pop sizes, province/region display names and building levels); country identity - change_tag (16), change_tag_no_core_switch (2), secede_province (14) (need tag switching / province transfer with core cleanup); diplomacy points - diplomatic_influence (19), prestige_factor (3), add_tax_relative_income (2), nationalize (2), economic_reform (1) (need sign-aware influence, parties and tax rules); crisis/canals/ideologies - flashpoint_tension (4), add_crisis_temperature (4), add_crisis_interest (1), enable_canal (3), enable_ideology (4) (no crisis model, canal state or per-country ideology enabling); leaders - define_general (2) (must go through the game-action channel, not direct state mutation). Unused-but-registered keys are listed in the item history of stageB#effect-registry-coverage."
+		},
+		{
+			"id": "stageC#inspector-transport-ui",
+			"title": "Inspector transport and browser UI",
+			"stage": "C",
+			"kind": "ui",
+			"scope": "medium (150-300 LOC)",
+			"status": "open",
+			"depends_on": [
+				"stageC#inspector-debug-mode"
+			],
+			"acceptance": "a loopback-only debugger accepts the session token, steers ScriptEngine through ScriptInspector, and shows script traces in a browser.",
+			"notes": "The command surface and engine hooks exist in openvic-simulation (`ScriptInspector`). Remaining: a loopback socket/HTTP transport bound to 127.0.0.1 only, plus the browser/debug UI. Both belong to the host layers (extension binding and game/ scene), not the simulation library, which is why they are tracked as a ui item."
 		}
 	]
 }

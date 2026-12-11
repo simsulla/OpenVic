@@ -116,6 +116,13 @@ Yes, but only if the API surface is designed around it (it cannot be retrofitted
   Chromium-family browsers attach directly, other browsers use the served page.
 - Native interpreter keeps a trace mode (log the `ConditionNode` walk) as the
   engine-independent fallback for reproducing issues.
+- **Implemented (library side):** `ScriptEngine` exposes `set_trace`, `set_instruction_budget`
+  (<= 0 means unlimited) and one-shot `request_break`/`consume_break`; its interrupt handler
+  aborts runaway scripts and reports breaks. `ScriptInspector` is the token-gated command
+  surface a transport drives (`auth <token>`, `trace on|off`, `budget <n>`, `break`, `status`,
+  `quit`), with the token generated per session from a `RandomU32`. The loopback socket and
+  the browser page are host-layer work (`stageC#inspector-transport-ui`), kept out of the
+  simulation library.
 
 ## 7. Staged plan
 
@@ -123,7 +130,7 @@ Yes, but only if the API surface is designed around it (it cannot be retrofitted
 |---|---|---|---|
 | **A** | Native trigger interpreter: `ScriptEvaluationContext`, evaluator dispatch on `Condition`, `ConditionNode::evaluate`, scope links, date/pop/province/global-flag conditions, `ConditionScript::evaluate` | library builds on all presets; snitch tests cover group logic + evaluators | **Done** — data-backed coverage now via the `VIC2_DIR`-gated corpus fixture; residual: COMPLEX-value conditions (ideology, dominant_issue, scaled_*) |
 | **B** | Effect IR + native effect execution; event scheduler (MTTH, `days=` delays, `on_action` pulses); decision availability; variables/event targets (AHD/HoD) | decisions enable/disable and events fire correctly on a loaded vanilla game | **Done (tracked residuals)** — execution, scheduler, decision availability, prestige/badboy/leadership/modifiers, variables/check_variable and country-tag scope keys all implemented; residuals: `save_event_target_as` targets, effect registry/schemas |
-| **C** | QuickJS frontend: IR → JS codegen, host API, fixed-point/RNG bindings, inspector debug mode, native-vs-JS snapshot harness | corpus snapshot parity; determinism CI green | **Done except the inspector** — codegen, opt-in engine, condition/effect host bindings (`OV.c`/`scope`/`from`/`e`/`eScope`) with identifier resolution, Math.random ban + interrupt budget, and real-corpus condition+effect parity all pass; `stageC#inspector-debug-mode` remains |
+| **C** | QuickJS frontend: IR → JS codegen, host API, fixed-point/RNG bindings, inspector debug mode, native-vs-JS snapshot harness | corpus snapshot parity; determinism CI green | **Done except the browser transport** — codegen, opt-in engine, condition/effect host bindings (`OV.c`/`scope`/`from`/`e`/`eScope`) with identifier resolution, event-target scopes, Math.random ban + interrupt budget, a token-gated `ScriptInspector` with trace/budget/break, and real-corpus condition+effect parity all pass; `stageC#inspector-transport-ui` remains |
 | **X** | Cross-cutting: RNG threading, trace mode, corpus regression fixtures, native-vs-JS determinism CI | — | **Done** — trace mode, redistributable fixtures, two-run self-diff, ScriptRuntime deterministic RNG wiring and corpus parity harness |
 
 Deferred: `on_actions` execution and other `common/` semi-scripts (pop_types, rebel_types,
