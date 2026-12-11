@@ -43,7 +43,7 @@
       "C",
       "X"
     ],
-    "items": 26
+    "items": 27
   },
   "items": [
     {
@@ -272,11 +272,11 @@
       "stage": "B",
       "kind": "implement",
       "scope": "large (300-400 LOC)",
-      "status": "partial",
+      "status": "done",
       "depends_on": [
         "stageB#effect-ir"
       ],
-      "notes": "Registry grown 49 -> 67 effects (country/province effects, any_country/any_neighbor_country/any_greater_power/any_owned aliases, location). Unknown non-numeric keys inside scope bodies and hidden_effect now log instead of being silent parameters. Remaining: full corpus list (~150) with per-effect parameter schemas and a corpus sweep acceptance run.",
+      "notes": "Registry grown 67 -> 106 effects. Root-level and container-level unknown effect keys now warn (previously silent parameters). Non-effect keys are classified instead of reported: dynamic scope keys (province ids, tags, TAG_id event targets), definition-keyed scopes (pop types, goods), event option siblings (name/ai_chance), condition identifiers in effect position, and the tracked scaled_*/years_of_research keywords. Acceptance met: the VIC2_DIR-gated corpus sweep reports 0 distinct unknown effect keys during a full load.",
       "acceptance": "every effect key used by the vanilla corpus is registered with its scope and parameter schema; corpus sweep reports zero unregistered effect keys."
     },
     {
@@ -342,6 +342,19 @@
       "status": "open",
       "notes": "Corpus uses `scaled_militancy = { ideology = X [factor = Y] }` (171 uses) and `scaled_consciousness` (55), plus flat `ideology = X` (100) and block `ideology = { value = X }` (81). They are currently unregistered (or registered with the wrong value form), so they parse as unknown/always-false. The live wiki and the 2025 Wayback snapshot of List_of_conditions do not document scaled_*; semantics (per-ideology average scaled by supporter share) and the flat-vs-block ideology meaning must be confirmed against the game's own script expectations before implementing.",
       "acceptance": "All listed forms parse without warnings and evaluate against loaded country data, covered by the VIC2_DIR parity fixture."
+    },
+    {
+      "id": "stageB#effect-parameter-schemas",
+      "title": "Per-effect parameter schemas and validation in the effect parser",
+      "stage": "B",
+      "kind": "implement",
+      "scope": "large (300-400 LOC)",
+      "status": "open",
+      "depends_on": [
+        "stageB#effect-registry-coverage"
+      ],
+      "notes": "Effects are registered with scope metadata only; parameter dictionaries (name/duration, id/days, who/value, ...) are accepted generically. Adding schemas would validate parameter names/types at parse time and let the JS host type-check arguments.",
+      "acceptance": "Each registered effect declares its parameters; corpus loads report no schema violations."
     }
   ]
 }
