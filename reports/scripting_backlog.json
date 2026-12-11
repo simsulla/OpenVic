@@ -272,11 +272,11 @@
 			"stage": "B",
 			"kind": "implement",
 			"scope": "large (300-400 LOC)",
-			"status": "done",
+			"status": "partial",
 			"depends_on": [
 				"stageB#effect-ir"
 			],
-			"notes": "Registry grown 67 -> 106 effects. Root-level and container-level unknown effect keys now warn (previously silent parameters). Non-effect keys are classified instead of reported: dynamic scope keys (province ids, tags, TAG_id event targets), definition-keyed scopes (pop types, goods), event option siblings (name/ai_chance), condition identifiers in effect position, and the tracked scaled_*/years_of_research keywords. Acceptance met: the VIC2_DIR-gated corpus sweep reports 0 distinct unknown effect keys during a full load.",
+			"notes": "Registry now carries 106 effects plus every country tag as a scope link. Native executors exist for flags, events, prestige, infamy, leadership, money/treasury, war_exhaustion, relation, variables, cores, modifiers, accepted cultures and scope links. Remaining corpus-used effects without an executor, by frequency: poor/rich/middle_strata (177), plurality (79), upper_house (78), add/remove_province_modifier (120), political/social_reform (81), reduce_pop (43), trade_goods (43), capital/sphere_owner (73), change_province_name (19), change_tag (16), secede_province (14), inherit (10), add_casus_belli (9), change_region_name (5). These warn at execution (never silent). Unused-but-registered gaps are deferred: activate_technology, add_war_goal, build_*_in_capital_*, change_ideology, flashmap, make_civilized, modify_relation, move_issue_percentage, release, satellite, set_government, remove_*_casus_belli/accepted_culture/random reforms.",
 			"acceptance": "every effect key used by the vanilla corpus is registered with its scope and parameter schema; corpus sweep reports zero unregistered effect keys."
 		},
 		{
