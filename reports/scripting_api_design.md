@@ -49,6 +49,13 @@ script variables (`add_variable`, `check_variable`, ...), `EVENT_TARGET` chains,
   tree with the same scope/identifier resolution rules as `ConditionNode`.
 - Weights: existing `ConditionalWeight`/`ConditionalWeightTime` hold base + factor +
   condition lists — already an IR.
+- Scope keys: country tags (`USA_1 = { ... }`) are ordinary scope-link nodes on both sides.
+  Conditions import tag identifiers in `ConditionManager::setup_conditions` (GROUP,
+  scope change COUNTRY); `EffectManager::setup_effects` registers the same tags as
+  scope-link effects. Execution/evaluation resolve the tag to its single country instance
+  through the shared scope collectors, so the codegen path (`OV.scope` / `OV.eScope`) and
+  the native path see identical scopes. `save_event_target_as`-style dynamic names are not
+  implemented (no usage in the vanilla corpus; semantics unconfirmed).
 
 ## 3. Runtime API (host surface)
 
@@ -115,7 +122,7 @@ Yes, but only if the API surface is designed around it (it cannot be retrofitted
 | Stage | Deliverable | Acceptance | Status |
 |---|---|---|---|
 | **A** | Native trigger interpreter: `ScriptEvaluationContext`, evaluator dispatch on `Condition`, `ConditionNode::evaluate`, scope links, date/pop/province/global-flag conditions, `ConditionScript::evaluate` | library builds on all presets; snitch tests cover group logic + evaluators | **Done** — data-backed coverage now via the `VIC2_DIR`-gated corpus fixture; residual: COMPLEX-value conditions (ideology, dominant_issue, scaled_*) |
-| **B** | Effect IR + native effect execution; event scheduler (MTTH, `days=` delays, `on_action` pulses); decision availability; variables/event targets (AHD/HoD) | decisions enable/disable and events fire correctly on a loaded vanilla game | **Done (tracked residuals)** — execution, scheduler, decision availability, prestige/badboy/modifiers, variables/check_variable all implemented; residuals: event targets, full effect registry/schemas |
+| **B** | Effect IR + native effect execution; event scheduler (MTTH, `days=` delays, `on_action` pulses); decision availability; variables/event targets (AHD/HoD) | decisions enable/disable and events fire correctly on a loaded vanilla game | **Done (tracked residuals)** — execution, scheduler, decision availability, prestige/badboy/leadership/modifiers, variables/check_variable and country-tag scope keys all implemented; residuals: `save_event_target_as` targets, effect registry/schemas |
 | **C** | QuickJS frontend: IR → JS codegen, host API, fixed-point/RNG bindings, inspector debug mode, native-vs-JS snapshot harness | corpus snapshot parity; determinism CI green | **Done except the inspector** — codegen, opt-in engine, condition/effect host bindings (`OV.c`/`scope`/`from`/`e`/`eScope`) with identifier resolution, Math.random ban + interrupt budget, and real-corpus condition+effect parity all pass; `stageC#inspector-debug-mode` remains |
 | **X** | Cross-cutting: RNG threading, trace mode, corpus regression fixtures, native-vs-JS determinism CI | — | **Done** — trace mode, redistributable fixtures, two-run self-diff, ScriptRuntime deterministic RNG wiring and corpus parity harness |
 
