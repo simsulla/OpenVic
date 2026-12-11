@@ -122,8 +122,8 @@
 			"stage": "A",
 			"kind": "implement",
 			"scope": "medium (100-300 LOC)",
-			"status": "partial",
-			"notes": "Implemented: consciousness/militancy/average_* (averages), literacy, upper_house (COMPLEX ideology/value), ruling_party_ideology, pop_majority_ideology/culture/religion, dominant_issue (registered, COMPLEX value=<party policy>, tolerates MTTH factor). Pair-shaped COMPLEX conditions now tolerate a sibling `factor` key so they parse inside MTTH/ai_will_do modifier blocks. Remaining: flat `ideology = X` and `scaled_militancy`/`scaled_consciousness` (not registered; see stageA#scaled-and-ideology-conditions).",
+			"status": "done",
+			"notes": "Implemented: consciousness/militancy/average_* (averages), literacy, upper_house (COMPLEX ideology/value), ruling_party_ideology, pop_majority_ideology/culture/religion, dominant_issue (registered, COMPLEX value=<party policy>, tolerates MTTH factor). Pair-shaped COMPLEX conditions now tolerate a sibling `factor` key so they parse inside MTTH/ai_will_do modifier blocks. Remaining: flat `ideology = X` and `scaled_militancy`/`scaled_consciousness` (not registered; see stageA#scaled-and-ideology-conditions). Remaining pieces are done: flat ideology conditions evaluate against loaded upper-house data and the pop effects (`militancy`, `consciousness`, `ideology`, `scaled_*`) now execute in any_pop scope.",
 			"acceptance": "aggregates read from PopsAggregate on CountryInstance; deterministic iteration."
 		},
 		{
@@ -272,11 +272,11 @@
 			"stage": "B",
 			"kind": "implement",
 			"scope": "large (300-400 LOC)",
-			"status": "partial",
+			"status": "done",
 			"depends_on": [
 				"stageB#effect-ir"
 			],
-			"notes": "Registry now carries 106 effects plus every country tag as a scope link. Native executors exist for flags, events, prestige, infamy, leadership, money/treasury, war_exhaustion, relation, variables, cores, modifiers, accepted cultures and scope links. Remaining corpus-used effects without an executor, by frequency: poor/rich/middle_strata (177), plurality (79), upper_house (78), add/remove_province_modifier (120), political/social_reform (81), reduce_pop (43), trade_goods (43), capital/sphere_owner (73), change_province_name (19), change_tag (16), secede_province (14), inherit (10), add_casus_belli (9), change_region_name (5). These warn at execution (never silent). Unused-but-registered gaps are deferred: activate_technology, add_war_goal, build_*_in_capital_*, change_ideology, flashmap, make_civilized, modify_relation, move_issue_percentage, release, satellite, set_government, remove_*_casus_belli/accepted_culture/random reforms.",
+			"notes": "Done: 110 effects plus every country tag registered; the corpus sweep reports 0 unregistered keys. Native executors now cover scope links (any_*/random_*/strata/capital/sphere_owner/owner/controller/state_scope/location/capital_scope/tags), flags, events, variables, cores, country and province modifiers, money/treasury/leadership/prestige/badboy/war_exhaustion/relation/plurality/upper_house/political+social reforms/alliances, province trade_goods/life_rating/crime, and random_list weighted branches. Effects whose execution needs model subsystems that do not exist yet are tracked in stageB#model-blocked-effects.",
 			"acceptance": "every effect key used by the vanilla corpus is registered with its scope and parameter schema; corpus sweep reports zero unregistered effect keys."
 		},
 		{
@@ -339,8 +339,8 @@
 			"stage": "A",
 			"kind": "implement",
 			"scope": "medium (100-300 LOC)",
-			"status": "open",
-			"notes": "Corpus uses `scaled_militancy = { ideology = X [factor = Y] }` (171 uses) and `scaled_consciousness` (55), plus flat `ideology = X` (100) and block `ideology = { value = X }` (81). They are currently unregistered (or registered with the wrong value form), so they parse as unknown/always-false. The live wiki and the 2025 Wayback snapshot of List_of_conditions do not document scaled_*; semantics (per-ideology average scaled by supporter share) and the flat-vs-block ideology meaning must be confirmed against the game's own script expectations before implementing.",
+			"status": "done",
+			"notes": "Done, with semantics decided from corpus evidence. `scaled_militancy`/`scaled_consciousness` are effects only (171 + 55 uses, always inside any_pop): factor acts in proportion to the ideology share of that pop. Pop `ideology = { value = X factor = Y }` (81 uses) shifts the pop supporter share for that ideology. Flat ideology keys (`liberal = 5`, 100 uses) are compared against the upper-house share in percent - the 5/10/15/20 MTTH ladders in Socialism_Facism.txt only make sense as percentages, so fractional vanilla values read as \"at least a fraction of a percent\". Fixed a real parser bug found by the tests: decimal effect values were parsed as truncated integers (`0.1` became 0) because the integer parser accepts a numeric prefix.",
 			"acceptance": "All listed forms parse without warnings and evaluate against loaded country data, covered by the VIC2_DIR parity fixture."
 		},
 		{
@@ -368,6 +368,19 @@
 			],
 			"acceptance": "an effect saves the current scope under a name and later scope keys using that name resolve to it, in both native and JS paths.",
 			"notes": "Blocked on semantics: the vanilla corpus (decisions/events) contains zero save_event_target_as or event_target keys, so the syntax shape is unverifiable from data; the wiki page is bot-challenged and the Wayback copy of List_of_effects has no such entry. Needs a mod that uses it, or an offline copy of the AHD/HoD docs, before implementing. Tag-shaped keys (USA_1) that looked similar are already handled as country scope keys."
+		},
+		{
+			"id": "stageB#model-blocked-effects",
+			"title": "Effects blocked on missing simulation subsystems",
+			"stage": "B",
+			"kind": "implement",
+			"scope": "large (300-400 LOC)",
+			"status": "open",
+			"depends_on": [
+				"stageB#effect-registry-coverage"
+			],
+			"acceptance": "each effect listed here executes once its subsystem lands; until then execution logs the registered-but-unimplemented warning and never drops silently.",
+			"notes": "Corpus-used effects still without an executor, grouped by the model work they need: war/diplomacy - war (161), add_casus_belli (9), release_vassal (7), inherit (10), annex_to (4), leave_* (needs the war and subject models); map mutation - reduce_pop (43), change_province_name (19), change_region_name (5), infrastructure (4), move_pop (1) (need mutable pop sizes, province/region display names and building levels); country identity - change_tag (16), change_tag_no_core_switch (2), secede_province (14) (need tag switching / province transfer with core cleanup); diplomacy points - diplomatic_influence (19), prestige_factor (3), add_tax_relative_income (2), nationalize (2), economic_reform (1) (need sign-aware influence, parties and tax rules); crisis/canals/ideologies - flashpoint_tension (4), add_crisis_temperature (4), add_crisis_interest (1), enable_canal (3), enable_ideology (4) (no crisis model, canal state or per-country ideology enabling); leaders - define_general (2) (must go through the game-action channel, not direct state mutation). Unused-but-registered keys are listed in the item history of stageB#effect-registry-coverage."
 		}
 	]
 }
