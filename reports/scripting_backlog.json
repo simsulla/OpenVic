@@ -362,12 +362,12 @@
 			"stage": "B",
 			"kind": "implement",
 			"scope": "medium (150-250 LOC)",
-			"status": "blocked",
+			"status": "done",
 			"depends_on": [
 				"stageB#variables-event-targets"
 			],
 			"acceptance": "an effect saves the current scope under a name and later scope keys using that name resolve to it, in both native and JS paths.",
-			"notes": "Blocked on semantics: the vanilla corpus (decisions/events) contains zero save_event_target_as or event_target keys, so the syntax shape is unverifiable from data; the wiki page is bot-challenged and the Wayback copy of List_of_effects has no such entry. Needs a mod that uses it, or an offline copy of the AHD/HoD docs, before implementing. Tag-shaped keys (USA_1) that looked similar are already handled as country scope keys."
+			"notes": "Done with inferred-but-gated semantics, since the vanilla corpus has zero usages: `save_event_target_as = <name>` stores the *current* scope under `<name>` in a target map shared by the whole script run (scope-link bodies run on copies of the context, so the map is shared ownership), and a later `<name> = { ... }` body parses as an event-target scope node (`EffectNode::event_target_key`) when - and only when - that name is saved somewhere in the same script. Gating on the script's own saves keeps typo diagnostics intact instead of swallowing every unknown dictionary key as a scope. Execution resolves the saved scope (warning when it was never saved), and the codegen emits `OV.eScope(\"<name>\", ...)` which the JS host resolves through the same shared map. Tests cover a country target, a province target saved inside `capital = { ... }` (proving the save records the current scope, not the root), and JS parity. Not covered: triggers referencing targets saved by another script (cross-event chains) - the evaluation context can read `event_targets`, but trigger parsing only accepts keys saved in the same trigger script."
 		},
 		{
 			"id": "stageB#model-blocked-effects",
