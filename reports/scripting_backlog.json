@@ -43,7 +43,7 @@
       "C",
       "X"
     ],
-    "items": 25
+    "items": 26
   },
   "items": [
     {
@@ -123,7 +123,7 @@
       "kind": "implement",
       "scope": "medium (100-300 LOC)",
       "status": "partial",
-      "notes": "consciousness, militancy, average_consciousness, average_militancy, literacy implemented from PopsAggregate averages. ideology and dominant_issue need the COMPLEX value form (value=/ideology= sub-dictionary) and remain unimplemented.",
+      "notes": "Implemented: consciousness/militancy/average_* (averages), literacy, upper_house (COMPLEX ideology/value), ruling_party_ideology, pop_majority_ideology/culture/religion, dominant_issue (registered, COMPLEX value=<party policy>, tolerates MTTH factor). Pair-shaped COMPLEX conditions now tolerate a sibling `factor` key so they parse inside MTTH/ai_will_do modifier blocks. Remaining: flat `ideology = X` and `scaled_militancy`/`scaled_consciousness` (not registered; see stageA#scaled-and-ideology-conditions).",
       "acceptance": "aggregates read from PopsAggregate on CountryInstance; deterministic iteration."
     },
     {
@@ -332,6 +332,16 @@
       ],
       "notes": "Infamy was already stored (CountryInstance::infamy) and folded into the modifier sum; added CountryInstance::add_infamy and the badboy effect executor.",
       "acceptance": "badboy effect changes a stored infamy value; infamy is queryable and consumed by diplomacy logic."
+    },
+    {
+      "id": "stageA#scaled-and-ideology-conditions",
+      "title": "Register and implement scaled_militancy/scaled_consciousness and the flat ideology condition",
+      "stage": "A",
+      "kind": "implement",
+      "scope": "medium (100-300 LOC)",
+      "status": "open",
+      "notes": "Corpus uses `scaled_militancy = { ideology = X [factor = Y] }` (171 uses) and `scaled_consciousness` (55), plus flat `ideology = X` (100) and block `ideology = { value = X }` (81). They are currently unregistered (or registered with the wrong value form), so they parse as unknown/always-false. The live wiki and the 2025 Wayback snapshot of List_of_conditions do not document scaled_*; semantics (per-ideology average scaled by supporter share) and the flat-vs-block ideology meaning must be confirmed against the game's own script expectations before implementing.",
+      "acceptance": "All listed forms parse without warnings and evaluate against loaded country data, covered by the VIC2_DIR parity fixture."
     }
   ]
 }
