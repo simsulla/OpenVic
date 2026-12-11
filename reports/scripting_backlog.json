@@ -349,11 +349,11 @@
 			"stage": "B",
 			"kind": "implement",
 			"scope": "large (300-400 LOC)",
-			"status": "open",
+			"status": "done",
 			"depends_on": [
 				"stageB#effect-registry-coverage"
 			],
-			"notes": "Effects are registered with scope metadata only; parameter dictionaries (name/duration, id/days, who/value, ...) are accepted generically. Adding schemas would validate parameter names/types at parse time and let the JS host type-check arguments.",
+			"notes": "Done. Effects now carry an optional parameter schema (`EffectParameter`: name, type, required) that `EffectManager::add_effect` registers and `expect_effect_node` validates at parse time, warning on unknown parameter names, wrong value types and missing required parameters. Schemas derive from corpus shapes (`relation` who/value, `upper_house` ideology/value, pop `ideology` value/factor, `scaled_*` ideology|issue/factor, event modifiers name/duration, event id/days, variable which/value). The corpus sweep asserts 0 schema violations across all 719 decision/event files, and a negative fixture proves violations are actually reported. Two behaviours fell out of the validation: negative literals are stored as fixed-point (unsigned integer alternative), and `scaled_*` accepts `issue = <party policy>` as well as `ideology`. Also fixed a use-after-free: the corpus sweep log sink captured test locals and was never popped, so any later log call crashed once validation started emitting warnings.",
 			"acceptance": "Each registered effect declares its parameters; corpus loads report no schema violations."
 		},
 		{
