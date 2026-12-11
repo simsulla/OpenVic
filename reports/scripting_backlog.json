@@ -285,11 +285,11 @@
       "stage": "B",
       "kind": "implement",
       "scope": "medium (100-300 LOC)",
-      "status": "partial",
+      "status": "done",
       "depends_on": [
         "stageB#effect-execution-batch-1"
       ],
-      "notes": "Done: CountryInstance::add_prestige (signed delta), add_event_modifier/remove_event_modifier with expiry; effects prestige/add_country_modifier/remove_country_modifier execute. Remaining: badboy needs a stored infamy state and BB-war integration (see stageB#infamy-state).",
+      "notes": "CountryInstance::add_prestige, add_infamy (stored infamy feeds the modifier sum) and add_event_modifier/remove_event_modifier are implemented with effect executors for prestige, badboy, add_country_modifier and remove_country_modifier.",
       "acceptance": "effects update prestige/badboy/modifiers through public CountryInstance APIs; covered by tests in the headless harness."
     },
     {
