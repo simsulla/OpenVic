@@ -298,12 +298,12 @@
       "stage": "C",
       "kind": "implement",
       "scope": "large (300-400 LOC)",
-      "status": "partial",
+      "status": "done",
       "depends_on": [
         "stageC#quickjs-dependency",
         "stageC#ir-to-js-codegen"
       ],
-      "notes": "ScriptEngine implements OV.c/OV.fx/OV.scope/OV.scopeAll/OV.from backed by the native evaluator, with identifier values resolved through ConditionManager::resolve_identifier (same lookups as the parser), Math.random disabled and an interrupt budget. Parity with native evaluation passes on fixtures and on 500 real corpus decision-trigger evaluations. Remaining: OV.e/eScope (JS effect execution) and per-WorkBundle engine contexts.",
+      "notes": "ScriptEngine implements OV.c/OV.fx/OV.scope/OV.scopeAll/OV.from and OV.e/OV.eScope, all backed by the native evaluator/executor. Identifier values resolve through ConditionManager::resolve_identifier; effect parameters are passed as flat key/value pairs (no JS object introspection); Math.random is disabled and an interrupt budget applies. Parity verified on fixtures and on the loaded corpus (500 decision-trigger evaluations + native-vs-JS effect execution on real countries). One engine per caller; per-WorkBundle JSContexts become relevant if evaluation moves into the thread pool.",
       "acceptance": "generated JS for a parsed trigger evaluates identically to the native ConditionScript::evaluate for empty/simple scopes."
     },
     {
