@@ -376,12 +376,12 @@
 			"stage": "B",
 			"kind": "implement",
 			"scope": "large (300-400 LOC)",
-			"status": "open",
+			"status": "done",
 			"depends_on": [
 				"stageB#effect-registry-coverage"
 			],
 			"acceptance": "each effect listed here executes once its subsystem lands; until then execution logs the registered-but-unimplemented warning and never drops silently.",
-			"notes": "Counts below are EFFECT-POSITION occurrences from a brace/container-aware scan of decisions/ and events/ (keys inside trigger/allow/potential/limit/modifier/ai_will_do blocks are not counted; the earlier line-anchored figures were inflated by conditions - `war` reads 154 times as a condition and only 7 times as an effect). 21 keys, 162 occurrences (plus fort x2 and sub_unit x1, which only surfaced once pop-type and province-id scope bodies stopped being dropped - see stageB#definition-keyed-effect-scopes), 40 registered keys have no executor at all (the rest of those 38 do not appear in the corpus). A) Missing simulation subsystem, nothing to call: war (7, `war = { target = X attacker_goal = { casus_belli = Y } }`) - no war/WarInstance model exists, CountryRelationManager only stores an at_war pair; add_casus_belli (9) - no casus belli state; release_vassal (7), inherit (10), annex_to (4), change_tag (16), change_tag_no_core_switch (2) - no tag switch / subject / annexation API (owned-province, pop, party and core bookkeeping would have to move together); change_province_name (19), change_region_name (5) - names live in immutable ProvinceDefinition/Region definitions plus localisation, ProvinceInstance has no mutable name; infrastructure (4) and fort (2) - province building levels have no effect API; sub_unit (1) - naval sub-unit composition has no model; reduce_pop (43), move_pop (1) - Pop size is a protected pop_size_t and the supporter/equivalent distributions and PopsAggregate totals are sized from it, so a shrink/transfer needs a supported repartition operation; nationalize (2), add_tax_relative_income (2) - no factory-ownership or tax-rule model; enable_ideology (4) - no per-country ideology-enabled state (Ideology is a definition); flashpoint_tension (2), add_crisis_temperature (4), add_crisis_interest (1) - no crisis model. B) Model cannot represent the script value: diplomatic_influence (13, vanilla passes -200) because CountryRelationManager::influence_value_type is an unsigned 0-100 clamped type; prestige_factor (5) needs a prestige-gain factor concept the model does not have. C) Feasible but host-layer: define_general (2) - leader creation exists as the GAME_ACTION_CREATE_LEADER command, so the effect must queue that action through InstanceManager rather than mutate state directly. Closed out of this item in the same pass (existing APIs were enough): economic_reform/military_reform, enable_canal (MapInstance::enable_canal) and secede_province (ProvinceInstance::set_owner)."
+			"notes": "Counts below are EFFECT-POSITION occurrences from a brace/container-aware scan of decisions/ and events/ (keys inside trigger/allow/potential/limit/modifier/ai_will_do blocks are not counted; the earlier line-anchored figures were inflated by conditions - `war` reads 154 times as a condition and only 7 times as an effect). 21 keys, 162 occurrences (plus fort x2 and sub_unit x1, which only surfaced once pop-type and province-id scope bodies stopped being dropped - see stageB#definition-keyed-effect-scopes), 40 registered keys have no executor at all (the rest of those 38 do not appear in the corpus). A) Missing simulation subsystem, nothing to call: war (7, `war = { target = X attacker_goal = { casus_belli = Y } }`) - no war/WarInstance model exists, CountryRelationManager only stores an at_war pair; add_casus_belli (9) - no casus belli state; release_vassal (7), inherit (10), annex_to (4), change_tag (16), change_tag_no_core_switch (2) - no tag switch / subject / annexation API (owned-province, pop, party and core bookkeeping would have to move together); change_province_name (19), change_region_name (5) - names live in immutable ProvinceDefinition/Region definitions plus localisation, ProvinceInstance has no mutable name; infrastructure (4) and fort (2) - province building levels have no effect API; sub_unit (1) - naval sub-unit composition has no model; reduce_pop (43), move_pop (1) - Pop size is a protected pop_size_t and the supporter/equivalent distributions and PopsAggregate totals are sized from it, so a shrink/transfer needs a supported repartition operation; nationalize (2), add_tax_relative_income (2) - no factory-ownership or tax-rule model; enable_ideology (4) - no per-country ideology-enabled state (Ideology is a definition); flashpoint_tension (2), add_crisis_temperature (4), add_crisis_interest (1) - no crisis model. B) Model cannot represent the script value: diplomatic_influence (13, vanilla passes -200) because CountryRelationManager::influence_value_type is an unsigned 0-100 clamped type; prestige_factor (5) needs a prestige-gain factor concept the model does not have. C) Feasible but host-layer: define_general (2) - leader creation exists as the GAME_ACTION_CREATE_LEADER command, so the effect must queue that action through InstanceManager rather than mutate state directly. Closed out of this item in the same pass (existing APIs were enough): economic_reform/military_reform, enable_canal (MapInstance::enable_canal) and secede_province (ProvinceInstance::set_owner). TRIAGED: split into stageB#pop-size-operations (44), stageB#country-identity-changes (39), stageB#province-region-names (24), stageB#economy-military-residuals (22), stageB#war-and-casus-belli (16), stageB#influence-sign (13) and stageB#crisis-model (7) - 165 occurrences total. Suggested order: pop sizes first (self-contained, biggest block, deterministic invariants), then influence sign and province names, then the subsystem items as their own design passes."
 		},
 		{
 			"id": "stageC#inspector-transport-ui",
@@ -418,6 +418,79 @@
 			"status": "done",
 			"acceptance": "a headless command converts event/decision scripts to the JS the host evaluates, and emits a wiki-style condition/effect reference from the registries.",
 			"notes": "`openvic-simulation.headless script-to-js` (src/headless/ScriptToJs.cpp): -f/--file converts decisions (`potential`, `allow`, `ai_will_do`, `effect`) and events (`trigger`, `mean_time_to_happen` modifier conditions, `immediate`, every `option`) into named JS functions wrapped for the `OV` host API; -o/--out writes a file (stdout otherwise), --docs/--base-dir/--stats generate the API reference, dump loader statistics and load the install once for both. Loader warnings go to stdout only with -v, so the generated JS stays clean. Parts that cannot be converted are marked inline and counted. The docs mode emits two Markdown tables (conditions with value type, scope, scope/id types and evaluator status; effects with scope, scope change and parameter schema) from the loaded registries, i.e. the same data as the wiki List_of_conditions/List_of_effects but generated so it cannot drift."
+		},
+		{
+			"id": "stageB#pop-size-operations",
+			"title": "Pop size operations: reduce_pop and move_pop",
+			"stage": "B",
+			"kind": "implement",
+			"scope": "medium (150-250 LOC)",
+			"status": "open",
+			"depends_on": [
+				"stageB#definition-keyed-effect-scopes"
+			],
+			"acceptance": "reduce_pop keeps every pop invariant (sizes, supporter distributions, aggregate totals) and move_pop relocates pops between provinces without losing identity; both covered by deterministic corpus fixtures.",
+			"notes": "Largest remaining block: 44 of 165 effect-position occurrences. Corpus shapes: reduce_pop takes a keep ratio 0.5-0.99 (43 uses, 12 files, e.g. decisions/ACW.txt: reduce_pop = 0.80 inside a province scope) and move_pop takes a province id (1 use, ACW.txt: move_pop = 130 inside any_pop). reduce_pop needs a Pop resize operation that rescales supporter_equivalents_by_ideology / _by_party_policy / _by_reform proportionally, updates total_change, clamps to [0, MAX_SIZE], drops empty pops and calls ProvinceInstance::normalise_pops_aggregate. move_pop additionally needs pop relocation: Pop::location is a const reference, so a move either re-creates the pop in the target province (new id_in_province) or Pop must gain relocation support - decide that first; province-id lookup already works via stageB#definition-keyed-effect-scopes."
+		},
+		{
+			"id": "stageB#influence-sign",
+			"title": "diplomatic_influence with negative values",
+			"stage": "B",
+			"kind": "implement",
+			"scope": "small (under 100 LOC)",
+			"status": "open",
+			"acceptance": "diplomatic_influence accepts the negative deltas vanilla sends and clamps to the defines range.",
+			"notes": "13 effect-position uses (10 files) such as `diplomatic_influence = { who = CHI value = -200 }`. The model type is the blocker: CountryRelationManager::influence_value_type is a uint16_t clamped to MAX_VALUE = 100, so it cannot represent the -200 vanilla writes. Needs a sign-aware influence type (plus defines-driven bounds) before the executor is worth writing."
+		},
+		{
+			"id": "stageB#province-region-names",
+			"title": "change_province_name and change_region_name",
+			"stage": "B",
+			"kind": "implement",
+			"scope": "medium (100-200 LOC)",
+			"status": "open",
+			"acceptance": "renaming a province/region at runtime shows the new name everywhere the name is displayed and survives save/load.",
+			"notes": "24 effect-position uses (change_province_name 19 in 10 files, change_region_name 5 in 4 files). Names come from immutable ProvinceDefinition/Region definitions plus localisation keys, and ProvinceInstance has no name field, so this needs a display-name override on the instance (with localisation fallback when unset) and a decision on what the map labels read."
+		},
+		{
+			"id": "stageB#war-and-casus-belli",
+			"title": "War model: war and add_casus_belli (subsystem)",
+			"stage": "B",
+			"kind": "implement",
+			"scope": "large (gameplay subsystem)",
+			"status": "open",
+			"acceptance": "war = { target = X attacker_goal = { casus_belli = Y } } and add_casus_belli execute through the game-action channel.",
+			"notes": "16 effect-position uses (war 7, add_casus_belli 9; ACW.txt). Blocked on a subsystem, not on the script layer: there is no War/WarInstance type anywhere (CountryRelationManager only stores an at_war bool per pair) and no casus belli state, although Wargoal definitions are loaded and GAME_ACTION_CREATE_LEADER shows the command-channel pattern to follow. Deserves its own design pass (war lifecycle, goals, participants, peace) rather than riding on the scripting backlog."
+		},
+		{
+			"id": "stageB#crisis-model",
+			"title": "Crisis model: flashpoint_tension, add_crisis_temperature, add_crisis_interest (subsystem)",
+			"stage": "B",
+			"kind": "implement",
+			"scope": "large (gameplay subsystem)",
+			"status": "open",
+			"acceptance": "the three crisis effects execute once crisis state exists.",
+			"notes": "7 effect-position uses (4 files). No crisis model exists at all (no flashpoints, crisis participants, tension or interest state). Subsystem work first."
+		},
+		{
+			"id": "stageB#country-identity-changes",
+			"title": "Tag switching, annexation and subjects: change_tag, inherit, annex_to, release_vassal (subsystem)",
+			"stage": "B",
+			"kind": "implement",
+			"scope": "large (gameplay subsystem)",
+			"status": "open",
+			"acceptance": "tag switches and annexations migrate ownership, pops, parties, cores and event history consistently.",
+			"notes": "39 effect-position uses (change_tag 16, inherit 10, release_vassal 7, annex_to 4, change_tag_no_core_switch 2; e.g. USA -> CSA in ACW.txt). No tag-switch, subject or annexation API exists; ProvinceInstance::set_owner covers only the ownership pair, so cores, states, units, pops and history bookkeeping all need a designed transaction. Subsystem work first."
+		},
+		{
+			"id": "stageB#economy-military-residuals",
+			"title": "Residual economy/military effects: prestige_factor, nationalize, infrastructure, fort, sub_unit, define_general, enable_ideology, add_tax_relative_income",
+			"stage": "B",
+			"kind": "implement",
+			"scope": "medium (150-250 LOC)",
+			"status": "open",
+			"acceptance": "each effect either executes with its model support or is explicitly documented as out of scope.",
+			"notes": "22 effect-position uses spread thin: prestige_factor 5 (needs a prestige-gain factor concept), infrastructure 4 and fort 2 (province building levels have no effect API), enable_ideology 4 (no per-country ideology-enabled state), nationalize 2 and add_tax_relative_income 2 (no factory ownership or tax-rule model), define_general 2 (leader creation exists as GAME_ACTION_CREATE_LEADER and must queue through InstanceManager), sub_unit 1 (naval sub-unit composition has no model). Some of these are small once the corresponding field exists; triage individually."
 		}
 	]
 }
