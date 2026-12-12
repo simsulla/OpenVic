@@ -234,7 +234,7 @@
 		},
 		{
 			"id": "stageC#inspector-debug-mode",
-			"title": "Debug inspector: loopback-only listener, token path, self-served debugger page, interrupt budget",
+			"title": "Script debugging: CDP breakpoints/stepping on the QuickJS host",
 			"stage": "C",
 			"kind": "ui",
 			"scope": "medium (100-300 LOC)",
@@ -242,8 +242,8 @@
 			"depends_on": [
 				"stageC#quickjs-dependency"
 			],
-			"acceptance": "same engine in debug; breakpoints work from a browser; runaway scripts abort via step budget.",
-			"notes": "Done for the library side. ScriptEngine gained inspector hooks (`set_trace`, `set_instruction_budget` where <= 0 means unlimited, `request_break`/`consume_break`) and the interrupt handler now honours the configured budget and one-shot breaks. ScriptInspector is the token-gated command surface a transport drives: a per-session token is generated from a RandomU32, unauthenticated sessions cannot steer the engine, and it handles `auth`/`trace on|off`/`budget <n>`/`break`/`status`/`quit`. Tests cover token gating, budget and break toggles, and prove that both a tight budget and a break request abort a runaway loop (quickjs reports \"interrupted\"). The transport (loopback socket) and the browser-facing UI are tracked separately in stageC#inspector-transport-ui."
+			"acceptance": "a browser attaches over CDP, sets breakpoints in the generated per-.txt scripts, steps and inspects scopes against the same engine used in release.",
+			"notes": "Superseded implementation, then replaced by Chrome DevTools Protocol debugging. The original token-gated ScriptInspector text protocol (auth/trace/budget/break/status/quit plus the set_trace/set_instruction_budget/request_break hooks and the QuickJS interrupt handler) has been deleted: it duplicated what a real debugger gives for free. What ships instead is ScriptEngine::start_debug_server + register_definition_scripts backed by ScriptCdpServer (G-Yong/QuickJS-Debugger on the G-Yong/quickjs fork of quickjs-ng, built as a separate static library with exceptions enabled so openvic-simulation stays -fno-exceptions/-fno-rtti). Breakpoints, stepping, call stacks, scope inspection, evaluateOnCallFrame and setVariableValue are the browser's own DevTools; pausing blocks only the script thread while the transport keeps serving on its own thread. Tests cover per-source script generation, the /json and /json/version discovery documents that chrome://inspect and brave://inspect probe, and server start/stop."
 		},
 		{
 			"id": "stageX#native-js-parity-harness",
@@ -385,7 +385,7 @@
 		},
 		{
 			"id": "stageC#inspector-transport-ui",
-			"title": "Inspector transport and browser UI",
+			"title": "DevTools transport: loopback CDP endpoint discovered by chrome://inspect / brave://inspect",
 			"stage": "C",
 			"kind": "ui",
 			"scope": "medium (150-300 LOC)",
@@ -393,8 +393,8 @@
 			"depends_on": [
 				"stageC#inspector-debug-mode"
 			],
-			"acceptance": "a loopback-only debugger accepts the session token, steers ScriptEngine through ScriptInspector, and shows script traces in a browser.",
-			"notes": "Done at all three layers. Simulation: ScriptRuntime owns a lazily-created ScriptEngine + ScriptInspector (created only when the host first asks) backed by a dedicated inspector RNG so opening the debugger can never perturb the gameplay RNG (determinism); it exposes has_script_inspector/get_script_inspector_token/handle_script_inspector_command. GDExtension: GameSingleton gained is_script_inspector_available/get_script_inspector_token/handle_script_inspector_command (guarded by OPENVIC_SCRIPTING_QUICKJS, bound via OV_BIND_METHOD, doc_classes updated). Host UI: game autoload ScriptInspectorServer.gd binds a TCPServer to 127.0.0.1 only, rejects non-loopback Host headers and requests without the token in the path, and serves a self-contained debugger page (status/trace/budget/break) that POSTs command lines. Validated: simulation QuickJS snitch suite (token gating through ScriptRuntime), the default (QuickJS OFF) Godot extension build, and godot --check-only on the autoload all pass. Compiling the GDExtension bindings requires configuring the OpenVic root build with -DOPENVIC_SCRIPTING_QUICKJS=ON (kept opt-in); that build is the recommended next verification."
+			"acceptance": "a loopback-only CDP endpoint is discovered by chrome://inspect and brave://inspect and lists one script per source .txt in the Sources tree.",
+			"notes": "Replaced by CDP: the loopback TCPServer + token-in-path + self-served HTML page (game/src/Autoload/ScriptInspectorServer.gd and the GameSingleton is_script_inspector_available/get_script_inspector_token/handle_script_inspector_command bindings) were removed. DevTools now attaches directly: OPENVIC_SCRIPTING_QUICKJS_CDP=ON builds the bridge, ScriptRuntime::start_debug_server is called from GameSingleton::start_game_session, and OPENVIC_CDP_PORT selects the port (default 9229, 0 disables). The listener binds 127.0.0.1 only (the upstream INADDR_ANY bind is substituted at configure time) and answers /json and /json/version, so the running game appears under Remote Target in chrome://inspect and brave://inspect. Scripts are published as one DevTools script per originating .txt, named by its dataloader-relative path (e.g. decisions/France.txt, events/ACW.txt), so the Sources tree mirrors the VIC2 install and a breakpoint maps back to a shipped file."
 		},
 		{
 			"id": "stageB#definition-keyed-effect-scopes",

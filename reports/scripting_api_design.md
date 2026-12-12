@@ -1,9 +1,10 @@
 # OpenVic — Script Execution API Design (PDX → Native → QuickJS)
 
-- Status: **approved design; stages A/B/C/X implemented** (inspector transport/UI pending)
+- Status: **approved design; stages A/B/C/X implemented** (CDP debugging shipped)
 - Branch: `seto_js` (OpenVic, openvic-simulation, openvic-dataloader)
-- Decision record: engine = **QuickJS**, same engine in debug and release, inspector-based
-  debugging over loopback; AHD/HoD script features in scope; `on_actions` deferred but
+- Decision record: engine = **QuickJS**, same engine in debug and release, **Chrome DevTools
+  Protocol** debugging over a loopback WebSocket (`chrome://inspect` / `brave://inspect`);
+  AHD/HoD script features in scope; `on_actions` deferred but
   revisited alongside other `common/` semi-script files; native interpreter built before
   the JS layer; JS translation targets **legacy PDX scripts** (events, decisions, and the
   trigger/effect bodies nested in other `common/` files as they come in scope).
@@ -101,7 +102,7 @@ Yes, but only if the API surface is designed around it (it cannot be retrofitted
 
 ## 5. QuickJS embedding
 
-- QuickJS (or quickjs-ng for newer ES + maintained inspector) is C, builds with
+- QuickJS (or quickjs-ng for newer ES + a maintained debugger) is C, builds with
   `-fno-exceptions -fno-rtti` hosts, no GN/depot_tools, works on MinGW GCC — unlike V8.
 - One `JSContext` per evaluation thread (thread pool `WorkBundle`), created once, reused;
   no `JSValue` crosses threads.
@@ -112,18 +113,31 @@ Yes, but only if the API surface is designed around it (it cannot be retrofitted
 ## 6. Debug mode
 
 - **Same engine in debug and release** (no browser-as-runtime divergence).
-- Debug build exposes the engine inspector on **loopback only** with a random token in
-  the URL path (CSWSH/DNS-rebinding hardening), plus a small self-served debugger page;
-  Chromium-family browsers attach directly, other browsers use the served page.
+- Debugging is **Chrome DevTools Protocol (CDP)**: `chrome://inspect` and `brave://inspect`
+  attach to the running game, so breakpoints, stepping, call stacks, scope inspection and
+  evaluate-on-frame all use the browser's own DevTools — no bespoke debugger UI to maintain.
+- Opt-in at build time via `-DOPENVIC_SCRIPTING_QUICKJS_CDP=ON` (implies
+  `OPENVIC_SCRIPTING_QUICKJS`), and at run time via `OPENVIC_CDP_PORT` (default `9229`,
+  `0` disables it). The endpoint binds **`127.0.0.1` only** and serves the `/json` and
+  `/json/version` discovery documents that DevTools probes, so the game shows up under
+  **Remote Target** with no configuration.
+- **Scripts keep their original identity.** Every decision and event is generated into JS
+  grouped by the `.txt` it came from, and registered with its dataloader-relative path —
+  DevTools' **Sources** tree then reads like the Victoria 2 install
+  (`decisions/France.txt`, `events/ACW.txt`, …). Nothing is flattened into one anonymous
+  blob, so a breakpoint maps straight back to a shipped file.
+- The bridge is `G-Yong/QuickJS-Debugger` (MIT, CDP `Debugger`/`Runtime` domains) on top of
+  the `G-Yong/quickjs` fork of quickjs-ng that adds the parse-time debug-trace hook
+  (`JS_SetDebugTraceHandler` / `OP_debug`) and the stack-frame inspection API
+  (`JS_GetLocalVariablesAtLevel`, `JS_EvalInStackFrame`, `JS_SetVariableAtLevel`). It is
+  built as a separate static library with exceptions enabled, so `openvic-simulation` itself
+  stays `-fno-exceptions -fno-rtti`; the simulation only sees the exception-free
+  `ScriptCdpServer` facade.
+- Pausing runs the transport on a background thread: only the script-executing thread blocks
+  (inside the trace callback), while DevTools keeps serving `getProperties`,
+  `evaluateOnCallFrame`, step and resume — no deadlock with Godot's main loop.
 - Native interpreter keeps a trace mode (log the `ConditionNode` walk) as the
   engine-independent fallback for reproducing issues.
-- **Implemented (library side):** `ScriptEngine` exposes `set_trace`, `set_instruction_budget`
-  (<= 0 means unlimited) and one-shot `request_break`/`consume_break`; its interrupt handler
-  aborts runaway scripts and reports breaks. `ScriptInspector` is the token-gated command
-  surface a transport drives (`auth <token>`, `trace on|off`, `budget <n>`, `break`, `status`,
-  `quit`), with the token generated per session from a `RandomU32`. The loopback socket and
-  the browser page are host-layer work (`stageC#inspector-transport-ui`), kept out of the
-  simulation library.
 
 ## 6.1 Tooling
 
@@ -150,7 +164,7 @@ never drift from the interpreter; anything unconvertible is marked inline and co
 |---|---|---|---|
 | **A** | Native trigger interpreter: `ScriptEvaluationContext`, evaluator dispatch on `Condition`, `ConditionNode::evaluate`, scope links, date/pop/province/global-flag conditions, `ConditionScript::evaluate` | library builds on all presets; snitch tests cover group logic + evaluators | **Done** — data-backed coverage now via the `VIC2_DIR`-gated corpus fixture; residual: COMPLEX-value conditions (ideology, dominant_issue, scaled_*) |
 | **B** | Effect IR + native effect execution; event scheduler (MTTH, `days=` delays, `on_action` pulses); decision availability; variables/event targets (AHD/HoD) | decisions enable/disable and events fire correctly on a loaded vanilla game | **Done (tracked residuals)** — execution, scheduler, decision availability, prestige/badboy/leadership/modifiers, variables/check_variable and country-tag scope keys all implemented; residuals: `save_event_target_as` targets, effect registry/schemas |
-| **C** | QuickJS frontend: IR → JS codegen, host API, fixed-point/RNG bindings, inspector debug mode, native-vs-JS snapshot harness | corpus snapshot parity; determinism CI green | **Done except the browser transport** — codegen, opt-in engine, condition/effect host bindings (`OV.c`/`scope`/`from`/`e`/`eScope`) with identifier resolution, event-target scopes, Math.random ban + interrupt budget, a token-gated `ScriptInspector` with trace/budget/break, and real-corpus condition+effect parity all pass; `stageC#inspector-transport-ui` remains |
+| **C** | QuickJS frontend: IR → JS codegen, host API, fixed-point/RNG bindings, CDP debug mode, native-vs-JS snapshot harness | corpus snapshot parity; determinism CI green | **Done** — codegen, opt-in engine, condition/effect host bindings (`OV.c`/`scope`/`from`/`e`/`eScope`) with identifier resolution, event-target scopes, Math.random ban, and real-corpus condition+effect parity all pass; debugging is CDP over loopback (`OPENVIC_SCRIPTING_QUICKJS_CDP`), with one DevTools script per source `.txt` (`ScriptEngine::register_definition_scripts`) |
 | **X** | Cross-cutting: RNG threading, trace mode, corpus regression fixtures, native-vs-JS determinism CI | — | **Done** — trace mode, redistributable fixtures, two-run self-diff, ScriptRuntime deterministic RNG wiring and corpus parity harness |
 
 Deferred: `on_actions` execution and other `common/` semi-scripts (pop_types, rebel_types,
@@ -161,6 +175,6 @@ issues, reforms, triggered_modifiers) — revisit after Stage B defines the sche
 | Risk | Mitigation |
 |---|---|
 | PDX quirk fidelity (`>=` semantics, case-insensitive keys, implicit AND) | IR resolves quirks once; corpus snapshot tests |
-| Mods ship arbitrary JS | interrupt budget, no native handles beyond the API object, loopback-only inspector with token |
+| Mods ship arbitrary JS | no native handles beyond the API object, `Math.random` banned, loopback-only CDP endpoint that is build- and env-gated (off by default) |
 | Dual dispatch drift (native vs JS) | single semantics implementation; parity CI |
 | Effect parser absent today | Stage B builds `EffectScript` IR before any codegen |
