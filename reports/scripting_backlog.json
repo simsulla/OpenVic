@@ -425,12 +425,12 @@
 			"stage": "B",
 			"kind": "implement",
 			"scope": "medium (150-250 LOC)",
-			"status": "open",
+			"status": "done",
 			"depends_on": [
 				"stageB#definition-keyed-effect-scopes"
 			],
 			"acceptance": "reduce_pop keeps every pop invariant (sizes, supporter distributions, aggregate totals) and move_pop relocates pops between provinces without losing identity; both covered by deterministic corpus fixtures.",
-			"notes": "Largest remaining block: 44 of 165 effect-position occurrences. Corpus shapes: reduce_pop takes a keep ratio 0.5-0.99 (43 uses, 12 files, e.g. decisions/ACW.txt: reduce_pop = 0.80 inside a province scope) and move_pop takes a province id (1 use, ACW.txt: move_pop = 130 inside any_pop). reduce_pop needs a Pop resize operation that rescales supporter_equivalents_by_ideology / _by_party_policy / _by_reform proportionally, updates total_change, clamps to [0, MAX_SIZE], drops empty pops and calls ProvinceInstance::normalise_pops_aggregate. move_pop additionally needs pop relocation: Pop::location is a const reference, so a move either re-creates the pop in the target province (new id_in_province) or Pop must gain relocation support - decide that first; province-id lookup already works via stageB#definition-keyed-effect-scopes."
+			"notes": "Done: reduce_pop (43 uses) and move_pop (1 use) both execute. Model additions: `Pop::reduce_size(keep_ratio)` scales size, employed, the three supporter-equivalent vectors and the party vote map together (floor on an int32), so shares stay proportional; `ProvinceInstance::reduce_pops` applies it and drops emptied pops; `refresh_pops` recomputes caches and the aggregate afterwards, and `_update_pops` now prunes zero-size pops (script effects are the only source of them). `move_pop` uses `ProvinceInstance::add_pop` (new, returns the created pop), a public `InstanceManager::get_pop_deps()` and `ProvinceInstance::transfer_pop`, which creates the pop in the target, copies the owner-independent supporter distributions, rebuilds vote equivalents for the new owner (`update_location_based_attributes`), then empties the source pop instead of erasing it so remaining children of the same `any_pop` body cannot hold a dangling pointer. Found while testing: `any_pop`/`all_pop`/`random_pop` were only collected in country scope, so the very common vanilla form `<province id> = { any_pop = { ... } }` (ACW reduces/moves pops this way) collected nothing; both collectors now return the province's pops. Tests: reduce_pop halves the total population, removes the emptied pops and keeps the ideology share within 0.01; move_pop empties the source and adds exactly the moved population to the target."
 		},
 		{
 			"id": "stageB#influence-sign",
