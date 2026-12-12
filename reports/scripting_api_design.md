@@ -124,6 +124,25 @@ Yes, but only if the API surface is designed around it (it cannot be retrofitted
   the browser page are host-layer work (`stageC#inspector-transport-ui`), kept out of the
   simulation library.
 
+## 6.1 Tooling
+
+`openvic-simulation.headless script-to-js` (built with the headless binary) turns Paradox scripts into
+the JavaScript the host evaluates and generates the API reference from the same registries:
+
+```sh
+export VIC2_DIR=/path/to/Victoria2
+openvic-simulation.headless script-to-js --stats                     # what the loader read
+openvic-simulation.headless script-to-js --file decisions/RUS.txt   # decisions -> JS
+openvic-simulation.headless script-to-js --file events/SWEFlavor.txt -o out.js
+openvic-simulation.headless script-to-js --docs docs/script_api.md  # List_of_* style reference
+```
+
+Decisions convert `potential`/`allow`/`ai_will_do`/`effect`; events convert `trigger`, the
+`mean_time_to_happen` modifier conditions, `immediate` and every `option` body into named
+`function <name>(scope)` wrappers over the `OV` host API. Conversion uses the same
+`ConditionScript`/`EffectScript` parsers and `ScriptCodeGenerator` as the engine, so the output can
+never drift from the interpreter; anything unconvertible is marked inline and counted.
+
 ## 7. Staged plan
 
 | Stage | Deliverable | Acceptance | Status |
