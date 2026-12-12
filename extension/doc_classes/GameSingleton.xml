@@ -221,6 +221,13 @@
 				Progresses the game's clock, or rather makes it check if it's ready for a tick or gamestate update, both in terms of being allowed logically and enough time having passed since the last one, and executes such an action if it is ready.
 			</description>
 		</method>
+		<method name="force_tick_and_update">
+			<return type="int" enum="Error" />
+			<description>
+				Debug/headless helper: forces one simulation day tick regardless of the clock's pause/speed, so the script tick path can be exercised without unpausing the game.
+			</description>
+		</method>
+
 		<method name="get_script_inspector_token">
 			<return type="String" />
 			<description>

@@ -104,6 +104,7 @@ void GameSingleton::_bind_methods() {
 	OV_BIND_METHOD(GameSingleton::is_parchment_mapmode_allowed);
 
 	OV_BIND_METHOD(GameSingleton::update_clock);
+	OV_BIND_METHOD(GameSingleton::force_tick_and_update);
 
 	ADD_SIGNAL(MethodInfo(_signal_gamestate_updated()));
 	ADD_SIGNAL(MethodInfo(_signal_mapmode_changed(), PropertyInfo(Variant::INT, "index")));
@@ -501,6 +502,13 @@ bool GameSingleton::is_parchment_mapmode_allowed() const {
 
 godot::Error GameSingleton::update_clock() {
 	return ERR(game_manager.update_clock());
+}
+
+godot::Error GameSingleton::force_tick_and_update() {
+	InstanceManager* const instance_manager = get_instance_manager();
+	ERR_FAIL_NULL_V(instance_manager, ERR_UNCONFIGURED);
+	instance_manager->force_tick_and_update();
+	return OK;
 }
 
 godot::Error GameSingleton::_load_map_images() {

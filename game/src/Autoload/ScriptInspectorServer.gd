@@ -29,6 +29,7 @@ button,input{margin:.2rem}
 <button onclick="send('trace on')">trace on</button>
 <button onclick="send('trace off')">trace off</button>
 <button onclick="send('break')">break</button>
+<button onclick="send('scripts')">list scripts</button>
 <input id="budget" value="1000" size="6">
 <button onclick="send('budget '+document.getElementById('budget').value)">set budget</button>
 </div>
