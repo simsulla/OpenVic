@@ -43,7 +43,7 @@
 			"C",
 			"X"
 		],
-		"items": 27
+		"items": 40
 	},
 	"items": [
 		{
@@ -395,6 +395,19 @@
 			],
 			"acceptance": "a loopback-only CDP endpoint is discovered by chrome://inspect and brave://inspect and lists one script per source .txt in the Sources tree.",
 			"notes": "Replaced by CDP: the loopback TCPServer + token-in-path + self-served HTML page (game/src/Autoload/ScriptInspectorServer.gd and the GameSingleton is_script_inspector_available/get_script_inspector_token/handle_script_inspector_command bindings) were removed. DevTools now attaches directly: OPENVIC_SCRIPTING_QUICKJS_CDP=ON builds the bridge, ScriptRuntime::start_debug_server is called from GameSingleton::start_game_session, and OPENVIC_CDP_PORT selects the port (default 9229, 0 disables). The listener binds 127.0.0.1 only (the upstream INADDR_ANY bind is substituted at configure time) and answers /json and /json/version, so the running game appears under Remote Target in chrome://inspect and brave://inspect. Scripts are published as one DevTools script per originating .txt, named by its dataloader-relative path (e.g. decisions/France.txt, events/ACW.txt), so the Sources tree mirrors the VIC2 install and a breakpoint maps back to a shipped file."
+		},
+		{
+			"id": "stageC#js-first-dispatch",
+			"title": "JS-first execution: gameplay triggers and effects run the converted scripts",
+			"stage": "C",
+			"kind": "implement",
+			"scope": "medium (150-300 LOC)",
+			"status": "done",
+			"depends_on": [
+				"stageC#inspector-debug-mode"
+			],
+			"acceptance": "every event trigger and effect the tick executes goes through the precompiled JavaScript, so DevTools breakpoints hit during play; the native interpreter remains the fallback.",
+			"notes": "PDX -> JS conversion is now the execution path, not just a debug artefact. ScriptJsDispatcher sits on the two choke points (ConditionScript::evaluate / EffectScript::execute): the contexts carry a dispatcher pointer, ScriptRuntime owns the ScriptEngine for the whole session, converts and compiles every decision/event script once at session start and caches the compiled entry points keyed by script root (map hit + JS_Call, no per-call codegen). Scripts without generated JS fall back to the native IR walk: mean_time_to_happen / ai_will_do / ai_chance weights (no codegen yet), failed compiles, and OPENVIC_JS_DISPATCH=0 which forces the native interpreter for performance comparisons. The DevTools server now re-registers the scripts on attach so QuickJS emits breakpoint instrumentation; recompiled sources keep their Sources listing (dedupe by URL). Fixed alongside: OV.c inside a generated effect body (every `limit` guard) evaluated false because only the execution context was set - the host now derives the evaluation view from it, so guarded effect bodies run. Parity tests cover decision potential/allow, ai_will_do fallback and 500 loaded-corpus event triggers native vs dispatch; ScriptTickHarness reports ms/tick so the per-tick cost is measurable."
 		},
 		{
 			"id": "stageB#definition-keyed-effect-scopes",

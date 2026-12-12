@@ -32,16 +32,22 @@ script variables (`add_variable`, `check_variable`, ...), `EVENT_TARGET` chains,
 
 ## 2. Layering
 
-`openvic-dataloader` AST  →  `openvic-simulation` semantic IR  →  **interpreter (native)**
-→  *optional* **JS frontend** (QuickJS) over the same IR and the same host API.
+`openvic-dataloader` AST  →  `openvic-simulation` semantic IR  →  **converted JS (QuickJS)**  →
+*native IR interpreter* (transitional fallback).
 
 - Grammar stays in `openvic-dataloader` (already present: `TriggerGrammar.hpp`,
   `EffectGrammar.hpp`, `EventGrammar.hpp`, `DecisionGrammar.hpp`).
 - IR and evaluation live in `openvic-simulation/scripts/` (simulation logic; layer law).
 - JS engine is a **sibling dependency of `openvic-simulation`**, never referenced from
   `extension/` or `game/` for game logic; the Godot layer only triggers loads/queries.
-- The native interpreter is authoritative. JS is a second *frontend* that can be
-  validated against it (snapshot tests), not a replacement runtime.
+- **JS is the execution path.** Decisions and events are converted to JavaScript once at session
+  start, compiled once, and executed by QuickJS: `ConditionScript::evaluate` /
+  `EffectScript::execute` hand the script to `ScriptJsDispatcher`, which calls the precompiled
+  entry point. The native `ConditionNode`/`EffectNode` walk is the **transitional fallback** — used
+  by builds without QuickJS, when `OPENVIC_JS_DISPATCH=0`, and for scripts with no generated JS
+  (`mean_time_to_happen`, `ai_will_do`, `ai_chance` weights; anything that failed to compile).
+- Leaf conditions and effects are host-mediated (`OV.c`, `OV.e`, `OV.scope`, …) straight into the
+  native evaluators/executors, so both paths share one semantics implementation and cannot drift.
 
 ### 2.1 IR
 
@@ -112,10 +118,14 @@ Yes, but only if the API surface is designed around it (it cannot be retrofitted
 
 ## 6. Debug mode
 
-- **Same engine in debug and release** (no browser-as-runtime divergence).
+- **Same engine in debug and release**: gameplay already executes the converted JS, so the debugger
+  observes the code that actually runs instead of a parallel copy.
 - Debugging is **Chrome DevTools Protocol (CDP)**: `chrome://inspect` and `brave://inspect`
   attach to the running game, so breakpoints, stepping, call stacks, scope inspection and
   evaluate-on-frame all use the browser's own DevTools — no bespoke debugger UI to maintain.
+- Attaching **recompiles the definition scripts once**: QuickJS only emits statement-boundary
+  breakpoint instrumentation for code parsed after the trace handler is installed, so normal play
+  compiles clean bytecode and the debugger pays the instrumentation cost instead.
 - Opt-in at build time via `-DOPENVIC_SCRIPTING_QUICKJS_CDP=ON` (implies
   `OPENVIC_SCRIPTING_QUICKJS`), and at run time via `OPENVIC_CDP_PORT` (default `9229`,
   `0` disables it). The endpoint binds **`127.0.0.1` only** and serves the `/json` and
@@ -164,7 +174,7 @@ never drift from the interpreter; anything unconvertible is marked inline and co
 |---|---|---|---|
 | **A** | Native trigger interpreter: `ScriptEvaluationContext`, evaluator dispatch on `Condition`, `ConditionNode::evaluate`, scope links, date/pop/province/global-flag conditions, `ConditionScript::evaluate` | library builds on all presets; snitch tests cover group logic + evaluators | **Done** — data-backed coverage now via the `VIC2_DIR`-gated corpus fixture; residual: COMPLEX-value conditions (ideology, dominant_issue, scaled_*) |
 | **B** | Effect IR + native effect execution; event scheduler (MTTH, `days=` delays, `on_action` pulses); decision availability; variables/event targets (AHD/HoD) | decisions enable/disable and events fire correctly on a loaded vanilla game | **Done (tracked residuals)** — execution, scheduler, decision availability, prestige/badboy/leadership/modifiers, variables/check_variable and country-tag scope keys all implemented; residuals: `save_event_target_as` targets, effect registry/schemas |
-| **C** | QuickJS frontend: IR → JS codegen, host API, fixed-point/RNG bindings, CDP debug mode, native-vs-JS snapshot harness | corpus snapshot parity; determinism CI green | **Done** — codegen, opt-in engine, condition/effect host bindings (`OV.c`/`scope`/`from`/`e`/`eScope`) with identifier resolution, event-target scopes, Math.random ban, and real-corpus condition+effect parity all pass; debugging is CDP over loopback (`OPENVIC_SCRIPTING_QUICKJS_CDP`), with one DevTools script per source `.txt` (`ScriptEngine::register_definition_scripts`) |
+| **C** | QuickJS frontend: IR → JS codegen, host API, fixed-point/RNG bindings, CDP debug mode, native-vs-JS snapshot harness | corpus snapshot parity; determinism CI green | **Done** — codegen, host API (`OV.c`/`scope`/`from`/`e`/`eScope`/`eRandomList`), `Math.random` ban, and real-corpus parity all pass; **JS is the execution path** (`ScriptJsDispatcher` routes every trigger/effect evaluation through the precompiled scripts, native interpreter as fallback), debugging is CDP over loopback (`OPENVIC_SCRIPTING_QUICKJS_CDP`), one DevTools script per source `.txt` |
 | **X** | Cross-cutting: RNG threading, trace mode, corpus regression fixtures, native-vs-JS determinism CI | — | **Done** — trace mode, redistributable fixtures, two-run self-diff, ScriptRuntime deterministic RNG wiring and corpus parity harness |
 
 Deferred: `on_actions` execution and other `common/` semi-scripts (pop_types, rebel_types,
