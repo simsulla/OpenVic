@@ -1,17 +1,14 @@
 #include "GameSingleton.hpp"
 
 #include <cstdint>
+#include <cstdlib>
 #include <functional>
+#include <string_view>
 
 #include <godot_cpp/classes/time.hpp>
 #include <godot_cpp/core/error_macros.hpp>
 #include <godot_cpp/variant/packed_string_array.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
-#ifdef OPENVIC_SCRIPTING_QUICKJS
-#include <string_view>
-
-#include <godot_cpp/variant/char_string.hpp>
-#endif
 
 #include <openvic-simulation/DefinitionManager.hpp>
 #include <openvic-simulation/core/memory/String.hpp>
@@ -56,12 +53,6 @@ StringName const& GameSingleton::_signal_mapmode_changed() {
 
 void GameSingleton::_bind_methods() {
 	OV_BIND_SMETHOD(setup_logger);
-
-#ifdef OPENVIC_SCRIPTING_QUICKJS
-	OV_BIND_METHOD(GameSingleton::is_script_inspector_available);
-	OV_BIND_METHOD(GameSingleton::get_script_inspector_token);
-	OV_BIND_METHOD(GameSingleton::handle_script_inspector_command, { "command" });
-#endif
 
 	OV_BIND_METHOD(GameSingleton::load_defines_compatibility_mode, { "mods" }, DEFVAL(PackedStringArray()));
 	OV_BIND_METHOD(GameSingleton::set_compatibility_mode_roots, { "path" });
@@ -271,6 +262,20 @@ bool GameSingleton::is_bookmark_loaded() const {
 }
 
 godot::Error GameSingleton::start_game_session() {
+#ifdef OPENVIC_SCRIPTING_QUICKJS_CDP
+	/* DevTools debugging is opt-in per process: OPENVIC_CDP_PORT picks the port (default 9229) and
+	 * OPENVIC_CDP_PORT=0 disables it, mirroring node --inspect. */
+	if (InstanceManager* const instance_manager = get_instance_manager(); instance_manager != nullptr) {
+		static constexpr char const* cdp_port_env = "OPENVIC_CDP_PORT";
+		int port = 9229;
+		if (char const* const port_env = std::getenv(cdp_port_env); port_env != nullptr) {
+			port = std::atoi(port_env);
+		}
+		if (port > 0) {
+			instance_manager->get_script_runtime().start_debug_server(static_cast<std::uint16_t>(port));
+		}
+	}
+#endif
 	return ERR(game_manager.start_game_session());
 }
 
@@ -812,25 +817,3 @@ String GameSingleton::lookup_file_path(String const& path) const {
 	return convert_to<String>(get_dataloader().lookup_file(convert_to<std::string>(path)).string());
 }
 
-#ifdef OPENVIC_SCRIPTING_QUICKJS
-bool GameSingleton::is_script_inspector_available() const {
-	return get_instance_manager() != nullptr;
-}
-
-String GameSingleton::get_script_inspector_token() {
-	InstanceManager* const instance_manager = get_instance_manager();
-	ERR_FAIL_NULL_V(instance_manager, {});
-	const memory::string token = instance_manager->get_script_runtime().get_script_inspector_token();
-	return String { token.data() };
-}
-
-String GameSingleton::handle_script_inspector_command(String const& command) {
-	InstanceManager* const instance_manager = get_instance_manager();
-	ERR_FAIL_NULL_V(instance_manager, {});
-	const CharString command_utf8 = command.utf8();
-	const std::string_view command_view { command_utf8.get_data(), static_cast<size_t>(command_utf8.length()) };
-	const memory::string response =
-		instance_manager->get_script_runtime().handle_script_inspector_command(command_view);
-	return String { response.data() };
-}
-#endif

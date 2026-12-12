@@ -227,27 +227,6 @@
 				Debug/headless helper: forces one simulation day tick regardless of the clock's pause/speed, so the script tick path can be exercised without unpausing the game.
 			</description>
 		</method>
-
-		<method name="get_script_inspector_token">
-			<return type="String" />
-			<description>
-				Returns the per-session debug inspector token (empty when the inspector is unavailable). Only present when the build enables [code]OPENVIC_SCRIPTING_QUICKJS[/code].
-			</description>
-		</method>
-		<method name="handle_script_inspector_command">
-			<return type="String" />
-			<param index="0" name="command" type="String" />
-			<description>
-				Runs one inspector command line ([code]auth[/code]/[code]trace on|off[/code]/[code]budget[/code]/[code]break[/code]/[code]status[/code]/[code]quit[/code]) against the simulation script inspector and returns the single-line response.
-			</description>
-		</method>
-		<method name="is_script_inspector_available" qualifiers="const">
-			<return type="bool" />
-			<description>
-				Returns whether the script debug inspector can be driven (a game instance is set up in a build with [code]OPENVIC_SCRIPTING_QUICKJS[/code]).
-			</description>
-		</method>
-
 	</methods>
 	<signals>
 		<signal name="gamestate_updated">

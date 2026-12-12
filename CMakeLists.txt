@@ -41,8 +41,9 @@ openvic_setup_base_flags()
 # openvic_disable_rtti() here.
 
 # The optional QuickJS script-engine frontend (OPENVIC_SCRIPTING_QUICKJS) is a C library; enable the
-# C language only when that opt-in feature is requested so default builds stay C-free.
-if(OPENVIC_SCRIPTING_QUICKJS)
+# C language only when that opt-in feature is requested so default builds stay C-free. The CDP debug
+# bridge implies QuickJS (openvic-simulation forces the option on), so it must be checked here too.
+if(OPENVIC_SCRIPTING_QUICKJS OR OPENVIC_SCRIPTING_QUICKJS_CDP)
     enable_language(C)
 endif()
 
