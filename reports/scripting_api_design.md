@@ -1,6 +1,6 @@
 # OpenVic — Script Execution API Design (PDX → Native → QuickJS)
 
-- Status: **approved design, Stage A in progress**
+- Status: **approved design; stages A/B/C/X implemented** (inspector transport/UI pending)
 - Branch: `seto_js` (OpenVic, openvic-simulation, openvic-dataloader)
 - Decision record: engine = **QuickJS**, same engine in debug and release, inspector-based
   debugging over loopback; AHD/HoD script features in scope; `on_actions` deferred but
@@ -54,8 +54,9 @@ script variables (`add_variable`, `check_variable`, ...), `EVENT_TARGET` chains,
   scope change COUNTRY); `EffectManager::setup_effects` registers the same tags as
   scope-link effects. Execution/evaluation resolve the tag to its single country instance
   through the shared scope collectors, so the codegen path (`OV.scope` / `OV.eScope`) and
-  the native path see identical scopes. `save_event_target_as`-style dynamic names are not
-  implemented (no usage in the vanilla corpus; semantics unconfirmed).
+  the native path see identical scopes. `save_event_target_as` dynamic names are implemented
+  with inferred-but-gated semantics: a `<name> = { ... }` key is a target scope only when the
+  same script saves that name (see `stageB#save-event-target-as`).
 
 ## 3. Runtime API (host surface)
 

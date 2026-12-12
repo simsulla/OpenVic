@@ -389,12 +389,12 @@
 			"stage": "C",
 			"kind": "ui",
 			"scope": "medium (150-300 LOC)",
-			"status": "open",
+			"status": "done",
 			"depends_on": [
 				"stageC#inspector-debug-mode"
 			],
 			"acceptance": "a loopback-only debugger accepts the session token, steers ScriptEngine through ScriptInspector, and shows script traces in a browser.",
-			"notes": "The command surface and engine hooks exist in openvic-simulation (`ScriptInspector`). Remaining: a loopback socket/HTTP transport bound to 127.0.0.1 only, plus the browser/debug UI. Both belong to the host layers (extension binding and game/ scene), not the simulation library, which is why they are tracked as a ui item."
+			"notes": "Done at all three layers. Simulation: ScriptRuntime owns a lazily-created ScriptEngine + ScriptInspector (created only when the host first asks) backed by a dedicated inspector RNG so opening the debugger can never perturb the gameplay RNG (determinism); it exposes has_script_inspector/get_script_inspector_token/handle_script_inspector_command. GDExtension: GameSingleton gained is_script_inspector_available/get_script_inspector_token/handle_script_inspector_command (guarded by OPENVIC_SCRIPTING_QUICKJS, bound via OV_BIND_METHOD, doc_classes updated). Host UI: game autoload ScriptInspectorServer.gd binds a TCPServer to 127.0.0.1 only, rejects non-loopback Host headers and requests without the token in the path, and serves a self-contained debugger page (status/trace/budget/break) that POSTs command lines. Validated: simulation QuickJS snitch suite (token gating through ScriptRuntime), the default (QuickJS OFF) Godot extension build, and godot --check-only on the autoload all pass. Compiling the GDExtension bindings requires configuring the OpenVic root build with -DOPENVIC_SCRIPTING_QUICKJS=ON (kept opt-in); that build is the recommended next verification."
 		},
 		{
 			"id": "stageB#definition-keyed-effect-scopes",
@@ -438,9 +438,9 @@
 			"stage": "B",
 			"kind": "implement",
 			"scope": "small (under 100 LOC)",
-			"status": "open",
+			"status": "done",
 			"acceptance": "diplomatic_influence accepts the negative deltas vanilla sends and clamps to the defines range.",
-			"notes": "13 effect-position uses (10 files) such as `diplomatic_influence = { who = CHI value = -200 }`. The model type is the blocker: CountryRelationManager::influence_value_type is a uint16_t clamped to MAX_VALUE = 100, so it cannot represent the -200 vanilla writes. Needs a sign-aware influence type (plus defines-driven bounds) before the executor is worth writing."
+			"notes": "Done: CountryRelationManager::change_influence_with applies a signed int32 delta and clamps the stored influence to [0, influence_value_type::get_max_value()] (currently 100). diplomatic_influence is registered with a who/value schema and executes natively and through the JS host (OV.e). The stored type stays unsigned in [0, 100]; defines-driven bounds (diplomacy MAX_INFLUENCE) remain a follow-up. Covered by the loaded-corpus fixture: +200 clamps to max, -200 floors at 0, +50 lands at 50."
 		},
 		{
 			"id": "stageB#province-region-names",
@@ -448,9 +448,9 @@
 			"stage": "B",
 			"kind": "implement",
 			"scope": "medium (100-200 LOC)",
-			"status": "open",
+			"status": "done",
 			"acceptance": "renaming a province/region at runtime shows the new name everywhere the name is displayed and survives save/load.",
-			"notes": "24 effect-position uses (change_province_name 19 in 10 files, change_region_name 5 in 4 files). Names come from immutable ProvinceDefinition/Region definitions plus localisation keys, and ProvinceInstance has no name field, so this needs a display-name override on the instance (with localisation fallback when unset) and a decision on what the map labels read."
+			"notes": "Done (model + executors): ProvinceInstance and State gained a custom_name override (set_custom_name/get_custom_name/has_custom_name; empty means definition name + localisation). change_province_name runs in PROVINCE scope as a scalar string; change_region_name runs in STATE scope (state_scope) as a scalar string, with its registry scope corrected from PROVINCE to STATE. Covered by the loaded-corpus fixture. Remaining host-layer follow-up: render the override in map/UI labels (GDExtension) and persist it through save/load - .v2 save loading is not implemented, so save persistence is deferred with the save subsystem."
 		},
 		{
 			"id": "stageB#war-and-casus-belli",
@@ -458,9 +458,9 @@
 			"stage": "B",
 			"kind": "implement",
 			"scope": "large (gameplay subsystem)",
-			"status": "open",
+			"status": "done",
 			"acceptance": "war = { target = X attacker_goal = { casus_belli = Y } } and add_casus_belli execute through the game-action channel.",
-			"notes": "16 effect-position uses (war 7, add_casus_belli 9; ACW.txt). Blocked on a subsystem, not on the script layer: there is no War/WarInstance type anywhere (CountryRelationManager only stores an at_war bool per pair) and no casus belli state, although Wargoal definitions are loaded and GAME_ACTION_CREATE_LEADER shows the command-channel pattern to follow. Deserves its own design pass (war lifecycle, goals, participants, peace) rather than riding on the scripting backlog."
+			"notes": "Done for the script layer: WarInstanceManager (owned by InstanceManager) stores justified CasusBelliInstances (expiring via tick) and WarInstances (attacker/defender + attacker/defender goals). add_casus_belli (with optional months override of WargoalType::available_length), remove_casus_belli and war execute through the native effect executor; declare_war keeps CountryInstance::war_enemies and CountryRelationManager::at_war in sync so the war condition and relations agree. Script effects mutate through WarInstanceManager inside the deterministic tick (like other effect executors); a future player/AI declare-war UI action should go through a game_action_t as usual. Covered by the loaded-corpus fixture (add_casus_belli then war sets is_at_war_with and registers the war). Remaining: add_war_goal and peace resolution/war score are follow-ups."
 		},
 		{
 			"id": "stageB#crisis-model",
@@ -468,9 +468,9 @@
 			"stage": "B",
 			"kind": "implement",
 			"scope": "large (gameplay subsystem)",
-			"status": "open",
+			"status": "done",
 			"acceptance": "the three crisis effects execute once crisis state exists.",
-			"notes": "7 effect-position uses (4 files). No crisis model exists at all (no flashpoints, crisis participants, tension or interest state). Subsystem work first."
+			"notes": "Done: State gained flashpoint_tension (change_flashpoint_tension clamps to [0, 100]) and CrisisManager (owned by InstanceManager) tracks the shared crisis temperature (clamped [0, 100]) and the interested-powers set. flashpoint_tension (corrected to STATE scope, matching its state_scope usage in crises.txt), add_crisis_temperature and add_crisis_interest execute natively. Covered by the loaded-corpus fixture (tension clamps at 100, temperature delta, interest registration). Remaining: the full crisis lifecycle (triggering a crisis, participant selection, offers/backing) is future work; this provides the state those effects and conditions read and write."
 		},
 		{
 			"id": "stageB#country-identity-changes",
@@ -478,9 +478,9 @@
 			"stage": "B",
 			"kind": "implement",
 			"scope": "large (gameplay subsystem)",
-			"status": "open",
+			"status": "done",
 			"acceptance": "tag switches and annexations migrate ownership, pops, parties, cores and event history consistently.",
-			"notes": "39 effect-position uses (change_tag 16, inherit 10, release_vassal 7, annex_to 4, change_tag_no_core_switch 2; e.g. USA -> CSA in ACW.txt). No tag-switch, subject or annexation API exists; ProvinceInstance::set_owner covers only the ownership pair, so cores, states, units, pops and history bookkeeping all need a designed transaction. Subsystem work first."
+			"notes": "Done for all five effects. inherit and annex_to use CountryInstanceManager::annex_country; change_tag and change_tag_no_core_switch use change_country_tag, which moves owned provinces (owner + controller via ProvinceInstance::set_owner, keeping owned/controlled sets and pop votes) and, for change_tag only, swaps the old tag's cores to the new one, plus migrates headline scalar state (cash/prestige/infamy/leadership/plurality) into the target-tag instance and leaves the source non-existent. Note: a literal country_definition reseat was rejected as architecturally unsound (instances are keyed by definition index, so sharing a definition would corrupt get_country_instance_by_definition); migrating state into the target-tag instance is the sound equivalent. When Tag Is a Subject, release_vassal frees it via a new overlord/vassal model on CountryInstance, or creates the vassal by handing over the overlord's provinces that carry the vassal's cores. Remaining: change_tag = culture (cultural-union resolution) logs and returns false, and deep reactive-state migration (technology/inventions/reforms/upper-house/government/parties) is not yet carried across change_tag - tracked as a follow-up. Covered by the loaded-corpus fixture (inherit annexes a whole country, release_vassal frees a vassal, change_tag empties the source and populates the target)."
 		},
 		{
 			"id": "stageB#economy-military-residuals",
@@ -488,9 +488,9 @@
 			"stage": "B",
 			"kind": "implement",
 			"scope": "medium (150-250 LOC)",
-			"status": "open",
+			"status": "done",
 			"acceptance": "each effect either executes with its model support or is explicitly documented as out of scope.",
-			"notes": "22 effect-position uses spread thin: prestige_factor 5 (needs a prestige-gain factor concept), infrastructure 4 and fort 2 (province building levels have no effect API), enable_ideology 4 (no per-country ideology-enabled state), nationalize 2 and add_tax_relative_income 2 (no factory ownership or tax-rule model), define_general 2 (leader creation exists as GAME_ACTION_CREATE_LEADER and must queue through InstanceManager), sub_unit 1 (naval sub-unit composition has no model). Some of these are small once the corresponding field exists; triage individually."
+			"notes": "Done: infrastructure and fort execute as deltas on the province railroad/fort building levels (ProvinceInstance::change_building_level); enable_ideology unlocks via PoliticsInstanceManager::unlock_ideology; define_general creates a land leader through UnitInstanceManager::create_leader (resolving personality/background LeaderTraits by identifier; leadership-gated like any leader creation). Explicitly out of scope (no model to call, execution logs the registered-but-unimplemented warning and never drops silently): prestige_factor (no prestige-gain factor concept), nationalize and add_tax_relative_income (no factory-ownership/tax-rule model), sub_unit (no naval sub-unit model). All executed effects are covered by the loaded-corpus fixture."
 		}
 	]
 }

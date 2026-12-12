@@ -7,6 +7,11 @@
 #include <godot_cpp/core/error_macros.hpp>
 #include <godot_cpp/variant/packed_string_array.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
+#ifdef OPENVIC_SCRIPTING_QUICKJS
+#include <string_view>
+
+#include <godot_cpp/variant/char_string.hpp>
+#endif
 
 #include <openvic-simulation/DefinitionManager.hpp>
 #include <openvic-simulation/core/memory/String.hpp>
@@ -51,6 +56,12 @@ StringName const& GameSingleton::_signal_mapmode_changed() {
 
 void GameSingleton::_bind_methods() {
 	OV_BIND_SMETHOD(setup_logger);
+
+#ifdef OPENVIC_SCRIPTING_QUICKJS
+	OV_BIND_METHOD(GameSingleton::is_script_inspector_available);
+	OV_BIND_METHOD(GameSingleton::get_script_inspector_token);
+	OV_BIND_METHOD(GameSingleton::handle_script_inspector_command, { "command" });
+#endif
 
 	OV_BIND_METHOD(GameSingleton::load_defines_compatibility_mode, { "mods" }, DEFVAL(PackedStringArray()));
 	OV_BIND_METHOD(GameSingleton::set_compatibility_mode_roots, { "path" });
@@ -780,6 +791,8 @@ godot::Error GameSingleton::load_defines_compatibility_mode(PackedStringArray co
 		err = FAILED;
 	}
 
+
+
 	return err;
 }
 
@@ -790,3 +803,26 @@ String GameSingleton::search_for_game_path(String const& hint_path) {
 String GameSingleton::lookup_file_path(String const& path) const {
 	return convert_to<String>(get_dataloader().lookup_file(convert_to<std::string>(path)).string());
 }
+
+#ifdef OPENVIC_SCRIPTING_QUICKJS
+bool GameSingleton::is_script_inspector_available() const {
+	return get_instance_manager() != nullptr;
+}
+
+String GameSingleton::get_script_inspector_token() {
+	InstanceManager* const instance_manager = get_instance_manager();
+	ERR_FAIL_NULL_V(instance_manager, {});
+	const memory::string token = instance_manager->get_script_runtime().get_script_inspector_token();
+	return String { token.data() };
+}
+
+String GameSingleton::handle_script_inspector_command(String const& command) {
+	InstanceManager* const instance_manager = get_instance_manager();
+	ERR_FAIL_NULL_V(instance_manager, {});
+	const CharString command_utf8 = command.utf8();
+	const std::string_view command_view { command_utf8.get_data(), static_cast<size_t>(command_utf8.length()) };
+	const memory::string response =
+		instance_manager->get_script_runtime().handle_script_inspector_command(command_view);
+	return String { response.data() };
+}
+#endif

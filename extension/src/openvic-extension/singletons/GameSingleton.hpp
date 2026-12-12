@@ -73,6 +73,13 @@ namespace OpenVic {
 			return game_manager.get_instance_manager();
 		}
 
+#ifdef OPENVIC_SCRIPTING_QUICKJS
+		/* Script debug inspector (token-gated); the host transport drives these. */
+		[[nodiscard]] bool is_script_inspector_available() const;
+		[[nodiscard]] godot::String get_script_inspector_token();
+		[[nodiscard]] godot::String handle_script_inspector_command(godot::String const& command);
+#endif
+
 		/* Load the game's defines in compatibility mode from the filepath
 		 * pointing to the defines folder. */
 		godot::Error set_compatibility_mode_roots(godot::String const& path);
