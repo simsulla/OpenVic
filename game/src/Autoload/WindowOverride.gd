@@ -2,11 +2,13 @@ extends Node
 
 
 func _init() -> void:
+	if DisplayServer.get_name() == "headless": return
 	var window_id := DisplayServer.get_window_list()[0]
 	DisplayServer.window_set_size(Vector2(1280.0, 720.0), window_id)
 
 
 func _ready() -> void:
+	if DisplayServer.get_name() == "headless": return
 	if ArgumentParser.get_option_value(&"help"): return
 	_on_SceneTree_idle()
 
