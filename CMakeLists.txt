@@ -40,6 +40,13 @@ openvic_setup_base_flags()
 # The extension builds WITH RTTI (unlike the simulation stack), so no
 # openvic_disable_rtti() here.
 
+# The optional QuickJS script-engine frontend (OPENVIC_SCRIPTING_QUICKJS) is a C library; enable the
+# C language only when that opt-in feature is requested so default builds stay C-free. The CDP debug
+# bridge implies QuickJS (openvic-simulation forces the option on), so it must be checked here too.
+if(OPENVIC_SCRIPTING_QUICKJS OR OPENVIC_SCRIPTING_QUICKJS_CDP)
+    enable_language(C)
+endif()
+
 add_subdirectory(extension/deps/openvic-simulation)
 
 # gli is header-only; its upstream CMakeLists pollutes global state

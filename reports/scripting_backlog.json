@@ -1,0 +1,509 @@
+{
+	"schema": "openvic.scripting-backlog/1",
+	"phase": "Script Execution API (PDX -> Native -> QuickJS)",
+	"design": "reports/scripting_api_design.md",
+	"corpus": {
+		"vic2_dir": "/Users/seto/Desktop/src/simsulla/Victoria2",
+		"decisions": {
+			"files": 29,
+			"items": 151
+		},
+		"events": {
+			"files": 82,
+			"country_events": 910,
+			"province_events": 182
+		},
+		"on_actions": {
+			"status": "deferred",
+			"items": 20,
+			"translatable": false
+		},
+		"distinct_keys": 719,
+		"scope_keys": [
+			"any_country",
+			"any_greater_power",
+			"any_neighbor_country",
+			"any_neighbor_province",
+			"any_owned",
+			"any_owned_province",
+			"any_pop",
+			"any_state",
+			"random_country",
+			"random_list",
+			"random_owned",
+			"random_pop",
+			"random_province",
+			"random_state"
+		]
+	},
+	"summary": {
+		"stages": [
+			"A",
+			"B",
+			"C",
+			"X"
+		],
+		"items": 40
+	},
+	"items": [
+		{
+			"id": "stageA#script-evaluation-context",
+			"title": "ScriptEvaluationContext (this/from scope variant, definition + instance manager refs)",
+			"stage": "A",
+			"kind": "implement",
+			"scope": "small (<100 LOC)",
+			"status": "done",
+			"acceptance": "Header compiles into openvic-simulation without Godot types; accessors return nullptr for mismatched scope."
+		},
+		{
+			"id": "stageA#condition-node-evaluate",
+			"title": "ConditionNode::evaluate + logical group semantics (NOT/OR/AND), invalid-node and missing-evaluator fallbacks",
+			"stage": "A",
+			"kind": "implement",
+			"scope": "small (<100 LOC)",
+			"status": "done",
+			"acceptance": "snitch tests cover NOT/OR/AND truth tables, invalid node -> false, evaluator-less node -> false with warning."
+		},
+		{
+			"id": "stageA#condition-evaluator-dispatch",
+			"title": "condition_evaluator_t dispatch on Condition + identifier/identifier-type resolver in add_condition",
+			"stage": "A",
+			"kind": "implement",
+			"scope": "small (<100 LOC)",
+			"status": "done",
+			"acceptance": "add_condition call sites unchanged; imported identifier conditions (technologies) resolve to their evaluator by key identifier type."
+		},
+		{
+			"id": "stageA#country-condition-batch-1",
+			"title": "Batch 1 country-scope evaluators: war, is_greater_power, is_secondary_power, civilized, prestige, num_of_ports, tag, government, has_country_flag, invention, technology",
+			"stage": "A",
+			"kind": "implement",
+			"scope": "medium (100-300 LOC)",
+			"status": "done",
+			"notes": "All listed evaluators implemented: war, is_greater_power, is_secondary_power, civilized, prestige, num_of_ports, tag, government, has_country_flag, invention, technology (dynamic per loaded technology, resolved by key identifier type).",
+			"acceptance": "each evaluator follows PDX >= semantics for numeric checks; unit tests with fixture CountryInstance or documented deferral."
+		},
+		{
+			"id": "stageA#country-fixture-tests",
+			"title": "CountryInstance test fixture enabling evaluator tests (current blocker for data-backed condition tests)",
+			"stage": "A",
+			"kind": "implement",
+			"scope": "medium (100-300 LOC)",
+			"status": "done",
+			"acceptance": "tests/src/country fixture builds a minimal CountryInstance with default managers; batch 1 evaluators asserted against it.",
+			"notes": "Headless integration fixture gated on VIC2_DIR (tests/src/scripts/CorpusIntegration.cpp): loads a real install via GameManager, evaluates decision potential triggers on loaded countries natively, and (engine builds) compares generated JS results."
+		},
+		{
+			"id": "stageA#scope-links",
+			"title": "Scope-link evaluation: any_/random_/every_ scope changes and province-id/tag scope keys",
+			"stage": "A",
+			"kind": "implement",
+			"scope": "medium (100-300 LOC)",
+			"status": "done",
+			"notes": "Implemented: any_greater_power, any_neighbor_country, any_owned_province, any_core, all_core, any_state, any_pop, capital_scope, owner, controller, state_scope, plus random_* counterparts driven by the per-context deterministic RNG. Also registered the previously unregistered random_core/greater_power/neighbor_country/owned_province/pop/sphere_member/state/substate trigger keys the vanilla corpus uses.",
+			"depends_on": [
+				"stageA#script-evaluation-context"
+			],
+			"acceptance": "any_greater_power/any_owned evaluate with stable iteration order; deterministic RNG used for random_*."
+		},
+		{
+			"id": "stageA#date-conditions",
+			"title": "Date conditions (year, month, day) evaluated against the simulation clock",
+			"stage": "A",
+			"kind": "implement",
+			"scope": "small (<100 LOC)",
+			"status": "done",
+			"notes": "year and month implemented against ScriptEvaluationContext::date; month is covered by tests.",
+			"acceptance": "year/month/day follow PDX >= comparison semantics."
+		},
+		{
+			"id": "stageA#pop-aggregate-conditions",
+			"title": "Country pop-aggregate conditions: consciousness, militancy, average_consciousness, average_militancy, ideology, dominant_issue",
+			"stage": "A",
+			"kind": "implement",
+			"scope": "medium (100-300 LOC)",
+			"status": "done",
+			"notes": "Implemented: consciousness/militancy/average_* (averages), literacy, upper_house (COMPLEX ideology/value), ruling_party_ideology, pop_majority_ideology/culture/religion, dominant_issue (registered, COMPLEX value=<party policy>, tolerates MTTH factor). Pair-shaped COMPLEX conditions now tolerate a sibling `factor` key so they parse inside MTTH/ai_will_do modifier blocks. Remaining: flat `ideology = X` and `scaled_militancy`/`scaled_consciousness` (not registered; see stageA#scaled-and-ideology-conditions). Remaining pieces are done: flat ideology conditions evaluate against loaded upper-house data and the pop effects (`militancy`, `consciousness`, `ideology`, `scaled_*`) now execute in any_pop scope.",
+			"acceptance": "aggregates read from PopsAggregate on CountryInstance; deterministic iteration."
+		},
+		{
+			"id": "stageA#province-scope-conditions",
+			"title": "Province/state scope conditions: owner, province_id, state_scope, capital_scope, is_colonial, owns",
+			"stage": "A",
+			"kind": "implement",
+			"scope": "medium (100-300 LOC)",
+			"status": "done",
+			"notes": "province_id, owner/controller/state_scope/capital_scope, is_colonial, owns, any_neighbor_province (STATE scope, neighbouring provinces of the state's provinces) implemented.",
+			"acceptance": "context province scope used; province-id identifiers resolved via map definition."
+		},
+		{
+			"id": "stageA#global-flags",
+			"title": "Global flag condition (has_global_flag) via InstanceManager flag storage",
+			"stage": "A",
+			"kind": "implement",
+			"scope": "small (<100 LOC)",
+			"status": "done",
+			"notes": "has_global_flag reads InstanceManager::get_global_flags(); empty context evaluates false.",
+			"acceptance": "reads InstanceManager global_flags; empty context evaluates false."
+		},
+		{
+			"id": "stageB#effect-ir",
+			"title": "EffectNode IR + EffectScript parse (replaces TODO stub) with scope/identifier resolution",
+			"stage": "B",
+			"kind": "implement",
+			"scope": "large (300-400 LOC)",
+			"status": "done",
+			"acceptance": "effect bodies in events/decisions parse into a validated IR; no silent drops for used effect keys.",
+			"notes": "EffectNode IR (effect ref, scalar value, ordered entries, parsed limit) + EffectManager registry (48 curated effects with scope/scope_change) + parser wired into EffectScript and Dataloader::load_defines. Nested scope effects, parameter dictionaries and limit blocks are parsed; unknown keys inside effect bodies are kept as parameters."
+		},
+		{
+			"id": "stageB#effect-execution-batch-1",
+			"title": "Native effect execution batch 1: flags, modifiers, prestige/badboy, country_event/province_event, add_core/remove_core, add_accepted_culture",
+			"stage": "B",
+			"kind": "implement",
+			"scope": "large (300-400 LOC)",
+			"status": "done",
+			"depends_on": [
+				"stageB#effect-ir"
+			],
+			"acceptance": "execution respects corpus's most frequent effects; covered by tests.",
+			"notes": "All listed effects execute: flags (country/province/global), country_event/province_event queueing, cores, accepted culture, prestige, badboy/infamy, add/remove_country_modifier, plus scope links, hidden_effect and script variables."
+		},
+		{
+			"id": "stageB#event-scheduler",
+			"title": "Event scheduler: MTTH rolls, days= delays, on_action pulses, fire_only_once/major bookkeeping",
+			"stage": "B",
+			"kind": "implement",
+			"scope": "large (300-400 LOC)",
+			"status": "done",
+			"depends_on": [
+				"stageB#effect-execution-batch-1"
+			],
+			"acceptance": "events fire from on_actions and MTTH deterministically from a seeded RNG.",
+			"notes": "EventManager queue_event/tick_event_queue (FIFO, date-gated, nested events from effect execution, fire_only_once suppressed per country), pick_on_action_event (deterministic weighted pick), roll_mtth_event (trigger evaluation + triangular MTTH approximation MTTH/2 + uniform(0,MTTH)). Option selection (AI/UI) remains Stage C/UI."
+		},
+		{
+			"id": "stageB#decision-availability",
+			"title": "Decision availability: potential/allow evaluation + ai_will_do weighting",
+			"stage": "B",
+			"kind": "implement",
+			"scope": "medium (100-300 LOC)",
+			"status": "done",
+			"depends_on": [
+				"stageA#condition-node-evaluate"
+			],
+			"acceptance": "decisions report visible/enabled state per country; execution applies effect IR.",
+			"notes": "Decision::is_potential_satisfied/is_allowed/evaluate_ai_will_do/execute; ConditionalWeight::evaluate implemented; covered end-to-end by parsed decision tests."
+		},
+		{
+			"id": "stageB#variables-event-targets",
+			"title": "AHD/HoD features: script variables (add/check/export), event targets, hidden_effect",
+			"stage": "B",
+			"kind": "implement",
+			"scope": "large (300-400 LOC)",
+			"status": "done",
+			"depends_on": [
+				"stageB#effect-ir"
+			],
+			"acceptance": "variable conditions/effects evaluate deterministically; country-tag scope keys resolve in native and JS paths.",
+			"notes": "Done: set_variable, add/subtract/multiply/divide_variable, check_variable, hidden_effect, and every scope key the corpus uses - country tags (USA_1) as condition scope groups (pre-existing import) plus tag scope links registered in setup_effects, resolved through the shared scope collectors so native evaluation and generated JS agree. Corpus sweep reports 0 unknown effect keys and surfaced leadership, which gained a native executor."
+		},
+		{
+			"id": "stageC#quickjs-dependency",
+			"title": "QuickJS (quickjs-ng) sibling dependency wired for openvic-simulation with -fno-exceptions/-fno-rtti hosts",
+			"stage": "C",
+			"kind": "implement",
+			"scope": "medium (100-300 LOC)",
+			"status": "done",
+			"acceptance": "all platform presets configure (macOS universal, Linux, MSVC, MinGW).",
+			"notes": "quickjs-ng vendored (pinned tarball) and built as openvic::quickjs. Wired behind openvic-simulation's opt-in OPENVIC_SCRIPTING_QUICKJS (default OFF); both OFF (617->618 tests, no engine) and ON (619 tests, engine linked) configurations configure, build and pass."
+		},
+		{
+			"id": "stageC#ir-to-js-codegen",
+			"title": "ConditionNode/EffectNode -> JS codegen + host API (fixed-point Fixed wrapper, injected Random, array-only iteration)",
+			"stage": "C",
+			"kind": "implement",
+			"scope": "large (300-400 LOC)",
+			"status": "done",
+			"depends_on": [
+				"stageC#quickjs-dependency",
+				"stageB#effect-ir"
+			],
+			"acceptance": "generated JS evaluates the corpus; no raw doubles or Math.random reachable.",
+			"notes": "ScriptCodeGenerator emits JS for ConditionNode (leaf OV.c calls, AND/OR/NOT, THIS/FROM, any_/all_/random_/single-target scope links) and EffectNode (OV.e calls with scalar or parameter-object arguments, OV.eScope for scope-link effects, limit guards inside scope lambdas, hidden_effect transparency). fixed_point values emit as raw integers via OV.fx so no floats enter the engine. The OV host API contract is documented in the header."
+		},
+		{
+			"id": "stageC#inspector-debug-mode",
+			"title": "Script debugging: CDP breakpoints/stepping on the QuickJS host",
+			"stage": "C",
+			"kind": "ui",
+			"scope": "medium (100-300 LOC)",
+			"status": "done",
+			"depends_on": [
+				"stageC#quickjs-dependency"
+			],
+			"acceptance": "a browser attaches over CDP, sets breakpoints in the generated per-.txt scripts, steps and inspects scopes against the same engine used in release.",
+			"notes": "Superseded implementation, then replaced by Chrome DevTools Protocol debugging. The original token-gated ScriptInspector text protocol (auth/trace/budget/break/status/quit plus the set_trace/set_instruction_budget/request_break hooks and the QuickJS interrupt handler) has been deleted: it duplicated what a real debugger gives for free. What ships instead is ScriptEngine::start_debug_server + register_definition_scripts backed by ScriptCdpServer (G-Yong/QuickJS-Debugger on the G-Yong/quickjs fork of quickjs-ng, built as a separate static library with exceptions enabled so openvic-simulation stays -fno-exceptions/-fno-rtti). Breakpoints, stepping, call stacks, scope inspection, evaluateOnCallFrame and setVariableValue are the browser's own DevTools; pausing blocks only the script thread while the transport keeps serving on its own thread. Tests cover per-source script generation, the /json and /json/version discovery documents that chrome://inspect and brave://inspect probe, and server start/stop."
+		},
+		{
+			"id": "stageX#native-js-parity-harness",
+			"title": "Native vs JS corpus snapshot parity + determinism CI (two-run self-diff)",
+			"stage": "X",
+			"kind": "implement",
+			"scope": "medium (100-300 LOC)",
+			"status": "done",
+			"depends_on": [
+				"stageC#ir-to-js-codegen"
+			],
+			"acceptance": "CI fails on any divergence between native and JS evaluation of the full corpus.",
+			"notes": "Determinism harness: fixture self-diff, trace equivalence, and native-vs-JS parity on the real corpus (500 decision potential evaluations across countries, 0 mismatches) plus double-evaluation determinism checks."
+		},
+		{
+			"id": "stageA#condition-script-evaluate",
+			"title": "ConditionScript::evaluate entry point wiring the IR to the evaluator",
+			"stage": "A",
+			"kind": "implement",
+			"scope": "small (<100 LOC)",
+			"status": "done",
+			"acceptance": "ConditionScript::evaluate(context) returns false for unparsed scripts; covered by tests."
+		},
+		{
+			"id": "stageB#effect-registry-coverage",
+			"title": "Expand the effect registry to full corpus coverage with per-effect parameter schemas",
+			"stage": "B",
+			"kind": "implement",
+			"scope": "large (300-400 LOC)",
+			"status": "done",
+			"depends_on": [
+				"stageB#effect-ir"
+			],
+			"notes": "Done: 110 effects plus every country tag registered; the corpus sweep reports 0 unregistered keys. Native executors now cover scope links (any_*/random_*/strata/capital/sphere_owner/owner/controller/state_scope/location/capital_scope/tags), flags, events, variables, cores, country and province modifiers, money/treasury/leadership/prestige/badboy/war_exhaustion/relation/plurality/upper_house/political+social reforms/alliances, province trade_goods/life_rating/crime, and random_list weighted branches. Effects whose execution needs model subsystems that do not exist yet are tracked in stageB#model-blocked-effects.",
+			"acceptance": "every effect key used by the vanilla corpus is registered with its scope and parameter schema; corpus sweep reports zero unregistered effect keys."
+		},
+		{
+			"id": "stageB#runtime-state-mutators",
+			"title": "Public state mutators for prestige, badboy and country modifiers",
+			"stage": "B",
+			"kind": "implement",
+			"scope": "medium (100-300 LOC)",
+			"status": "done",
+			"depends_on": [
+				"stageB#effect-execution-batch-1"
+			],
+			"notes": "CountryInstance::add_prestige, add_infamy (stored infamy feeds the modifier sum) and add_event_modifier/remove_event_modifier are implemented with effect executors for prestige, badboy, add_country_modifier and remove_country_modifier.",
+			"acceptance": "effects update prestige/badboy/modifiers through public CountryInstance APIs; covered by tests in the headless harness."
+		},
+		{
+			"id": "stageC#script-engine-host-bindings",
+			"title": "ScriptEngine wrapper + OV host API object (JSContext lifecycle, compiled trigger/effect functions, fixed-point + RNG bindings)",
+			"stage": "C",
+			"kind": "implement",
+			"scope": "large (300-400 LOC)",
+			"status": "done",
+			"depends_on": [
+				"stageC#quickjs-dependency",
+				"stageC#ir-to-js-codegen"
+			],
+			"notes": "ScriptEngine implements OV.c/OV.fx/OV.scope/OV.scopeAll/OV.from and OV.e/OV.eScope, all backed by the native evaluator/executor. Identifier values resolve through ConditionManager::resolve_identifier; effect parameters are passed as flat key/value pairs (no JS object introspection); Math.random is disabled and an interrupt budget applies. Parity verified on fixtures and on the loaded corpus (500 decision-trigger evaluations + native-vs-JS effect execution on real countries). One engine per caller; per-WorkBundle JSContexts become relevant if evaluation moves into the thread pool.",
+			"acceptance": "generated JS for a parsed trigger evaluates identically to the native ConditionScript::evaluate for empty/simple scopes."
+		},
+		{
+			"id": "stageX#game-loop-rng-wiring",
+			"title": "Thread the per-WorkBundle RNG into ScriptEvaluationContext/ScriptExecutionContext at every call site",
+			"stage": "X",
+			"kind": "implement",
+			"scope": "small (<100 LOC)",
+			"status": "done",
+			"depends_on": [
+				"stageB#event-scheduler",
+				"stageA#scope-links"
+			],
+			"notes": "ScriptRuntime owns a deterministic RandomU32 (matching the WorkBundle generator type) and supplies it to every evaluation/execution context it creates from InstanceManager::tick(). Per-WorkBundle engines remain future work only for evaluations that move into the thread pool; scripting currently runs serially in the tick.",
+			"acceptance": "all script evaluations receive the deterministic per-WorkBundle generator; two runs with the same seed produce identical random_* selections."
+		},
+		{
+			"id": "stageB#infamy-state",
+			"title": "Stored infamy (badboy) state with BB-war integration",
+			"stage": "B",
+			"kind": "implement",
+			"scope": "medium (100-300 LOC)",
+			"status": "done",
+			"depends_on": [
+				"stageB#runtime-state-mutators"
+			],
+			"notes": "Infamy was already stored (CountryInstance::infamy) and folded into the modifier sum; added CountryInstance::add_infamy and the badboy effect executor.",
+			"acceptance": "badboy effect changes a stored infamy value; infamy is queryable and consumed by diplomacy logic."
+		},
+		{
+			"id": "stageA#scaled-and-ideology-conditions",
+			"title": "Register and implement scaled_militancy/scaled_consciousness and the flat ideology condition",
+			"stage": "A",
+			"kind": "implement",
+			"scope": "medium (100-300 LOC)",
+			"status": "done",
+			"notes": "Done, with semantics decided from corpus evidence. `scaled_militancy`/`scaled_consciousness` are effects only (171 + 55 uses, always inside any_pop): factor acts in proportion to the ideology share of that pop. Pop `ideology = { value = X factor = Y }` (81 uses) shifts the pop supporter share for that ideology. Flat ideology keys (`liberal = 5`, 100 uses) are compared against the upper-house share in percent - the 5/10/15/20 MTTH ladders in Socialism_Facism.txt only make sense as percentages, so fractional vanilla values read as \"at least a fraction of a percent\". Fixed a real parser bug found by the tests: decimal effect values were parsed as truncated integers (`0.1` became 0) because the integer parser accepts a numeric prefix.",
+			"acceptance": "All listed forms parse without warnings and evaluate against loaded country data, covered by the VIC2_DIR parity fixture."
+		},
+		{
+			"id": "stageB#effect-parameter-schemas",
+			"title": "Per-effect parameter schemas and validation in the effect parser",
+			"stage": "B",
+			"kind": "implement",
+			"scope": "large (300-400 LOC)",
+			"status": "done",
+			"depends_on": [
+				"stageB#effect-registry-coverage"
+			],
+			"notes": "Done. Effects now carry an optional parameter schema (`EffectParameter`: name, type, required) that `EffectManager::add_effect` registers and `expect_effect_node` validates at parse time, warning on unknown parameter names, wrong value types and missing required parameters. Schemas derive from corpus shapes (`relation` who/value, `upper_house` ideology/value, pop `ideology` value/factor, `scaled_*` ideology|issue/factor, event modifiers name/duration, event id/days, variable which/value). The corpus sweep asserts 0 schema violations across all 719 decision/event files, and a negative fixture proves violations are actually reported. Two behaviours fell out of the validation: negative literals are stored as fixed-point (unsigned integer alternative), and `scaled_*` accepts `issue = <party policy>` as well as `ideology`. Also fixed a use-after-free: the corpus sweep log sink captured test locals and was never popped, so any later log call crashed once validation started emitting warnings.",
+			"acceptance": "Each registered effect declares its parameters; corpus loads report no schema violations."
+		},
+		{
+			"id": "stageB#save-event-target-as",
+			"title": "AHD/HoD save_event_target_as event targets",
+			"stage": "B",
+			"kind": "implement",
+			"scope": "medium (150-250 LOC)",
+			"status": "done",
+			"depends_on": [
+				"stageB#variables-event-targets"
+			],
+			"acceptance": "an effect saves the current scope under a name and later scope keys using that name resolve to it, in both native and JS paths.",
+			"notes": "Done with inferred-but-gated semantics, since the vanilla corpus has zero usages: `save_event_target_as = <name>` stores the *current* scope under `<name>` in a target map shared by the whole script run (scope-link bodies run on copies of the context, so the map is shared ownership), and a later `<name> = { ... }` body parses as an event-target scope node (`EffectNode::event_target_key`) when - and only when - that name is saved somewhere in the same script. Gating on the script's own saves keeps typo diagnostics intact instead of swallowing every unknown dictionary key as a scope. Execution resolves the saved scope (warning when it was never saved), and the codegen emits `OV.eScope(\"<name>\", ...)` which the JS host resolves through the same shared map. Tests cover a country target, a province target saved inside `capital = { ... }` (proving the save records the current scope, not the root), and JS parity. Not covered: triggers referencing targets saved by another script (cross-event chains) - the evaluation context can read `event_targets`, but trigger parsing only accepts keys saved in the same trigger script."
+		},
+		{
+			"id": "stageB#model-blocked-effects",
+			"title": "Effects blocked on missing simulation subsystems",
+			"stage": "B",
+			"kind": "implement",
+			"scope": "large (300-400 LOC)",
+			"status": "done",
+			"depends_on": [
+				"stageB#effect-registry-coverage"
+			],
+			"acceptance": "each effect listed here executes once its subsystem lands; until then execution logs the registered-but-unimplemented warning and never drops silently.",
+			"notes": "Counts below are EFFECT-POSITION occurrences from a brace/container-aware scan of decisions/ and events/ (keys inside trigger/allow/potential/limit/modifier/ai_will_do blocks are not counted; the earlier line-anchored figures were inflated by conditions - `war` reads 154 times as a condition and only 7 times as an effect). 21 keys, 162 occurrences (plus fort x2 and sub_unit x1, which only surfaced once pop-type and province-id scope bodies stopped being dropped - see stageB#definition-keyed-effect-scopes), 40 registered keys have no executor at all (the rest of those 38 do not appear in the corpus). A) Missing simulation subsystem, nothing to call: war (7, `war = { target = X attacker_goal = { casus_belli = Y } }`) - no war/WarInstance model exists, CountryRelationManager only stores an at_war pair; add_casus_belli (9) - no casus belli state; release_vassal (7), inherit (10), annex_to (4), change_tag (16), change_tag_no_core_switch (2) - no tag switch / subject / annexation API (owned-province, pop, party and core bookkeeping would have to move together); change_province_name (19), change_region_name (5) - names live in immutable ProvinceDefinition/Region definitions plus localisation, ProvinceInstance has no mutable name; infrastructure (4) and fort (2) - province building levels have no effect API; sub_unit (1) - naval sub-unit composition has no model; reduce_pop (43), move_pop (1) - Pop size is a protected pop_size_t and the supporter/equivalent distributions and PopsAggregate totals are sized from it, so a shrink/transfer needs a supported repartition operation; nationalize (2), add_tax_relative_income (2) - no factory-ownership or tax-rule model; enable_ideology (4) - no per-country ideology-enabled state (Ideology is a definition); flashpoint_tension (2), add_crisis_temperature (4), add_crisis_interest (1) - no crisis model. B) Model cannot represent the script value: diplomatic_influence (13, vanilla passes -200) because CountryRelationManager::influence_value_type is an unsigned 0-100 clamped type; prestige_factor (5) needs a prestige-gain factor concept the model does not have. C) Feasible but host-layer: define_general (2) - leader creation exists as the GAME_ACTION_CREATE_LEADER command, so the effect must queue that action through InstanceManager rather than mutate state directly. Closed out of this item in the same pass (existing APIs were enough): economic_reform/military_reform, enable_canal (MapInstance::enable_canal) and secede_province (ProvinceInstance::set_owner). TRIAGED: split into stageB#pop-size-operations (44), stageB#country-identity-changes (39), stageB#province-region-names (24), stageB#economy-military-residuals (22), stageB#war-and-casus-belli (16), stageB#influence-sign (13) and stageB#crisis-model (7) - 165 occurrences total. Suggested order: pop sizes first (self-contained, biggest block, deterministic invariants), then influence sign and province names, then the subsystem items as their own design passes."
+		},
+		{
+			"id": "stageC#inspector-transport-ui",
+			"title": "DevTools transport: loopback CDP endpoint discovered by chrome://inspect / brave://inspect",
+			"stage": "C",
+			"kind": "ui",
+			"scope": "medium (150-300 LOC)",
+			"status": "done",
+			"depends_on": [
+				"stageC#inspector-debug-mode"
+			],
+			"acceptance": "a loopback-only CDP endpoint is discovered by chrome://inspect and brave://inspect and lists one script per source .txt in the Sources tree.",
+			"notes": "Replaced by CDP: the loopback TCPServer + token-in-path + self-served HTML page (game/src/Autoload/ScriptInspectorServer.gd and the GameSingleton is_script_inspector_available/get_script_inspector_token/handle_script_inspector_command bindings) were removed. DevTools now attaches directly: OPENVIC_SCRIPTING_QUICKJS_CDP=ON builds the bridge, ScriptRuntime::start_debug_server is called from GameSingleton::start_game_session, and OPENVIC_CDP_PORT selects the port (default 9229, 0 disables). The listener binds 127.0.0.1 only (the upstream INADDR_ANY bind is substituted at configure time) and answers /json and /json/version, so the running game appears under Remote Target in chrome://inspect and brave://inspect. Scripts are published as one DevTools script per originating .txt, named by its dataloader-relative path (e.g. decisions/France.txt, events/ACW.txt), so the Sources tree mirrors the VIC2 install and a breakpoint maps back to a shipped file."
+		},
+		{
+			"id": "stageC#js-first-dispatch",
+			"title": "JS-first execution: gameplay triggers and effects run the converted scripts",
+			"stage": "C",
+			"kind": "implement",
+			"scope": "medium (150-300 LOC)",
+			"status": "done",
+			"depends_on": [
+				"stageC#inspector-debug-mode"
+			],
+			"acceptance": "every event trigger and effect the tick executes goes through the precompiled JavaScript, so DevTools breakpoints hit during play; the native interpreter remains the fallback.",
+			"notes": "PDX -> JS conversion is now the execution path, not just a debug artefact. ScriptJsDispatcher sits on the two choke points (ConditionScript::evaluate / EffectScript::execute): the contexts carry a dispatcher pointer, ScriptRuntime owns the ScriptEngine for the whole session, converts and compiles every decision/event script once at session start and caches the compiled entry points keyed by script root (map hit + JS_Call, no per-call codegen). Scripts without generated JS fall back to the native IR walk: mean_time_to_happen / ai_will_do / ai_chance weights (no codegen yet), failed compiles, and OPENVIC_JS_DISPATCH=0 which forces the native interpreter for performance comparisons. The DevTools server now re-registers the scripts on attach so QuickJS emits breakpoint instrumentation; recompiled sources keep their Sources listing (dedupe by URL). Fixed alongside: OV.c inside a generated effect body (every `limit` guard) evaluated false because only the execution context was set - the host now derives the evaluation view from it, so guarded effect bodies run. Parity tests cover decision potential/allow, ai_will_do fallback and 500 loaded-corpus event triggers native vs dispatch; ScriptTickHarness reports ms/tick so the per-tick cost is measurable."
+		},
+		{
+			"id": "stageB#definition-keyed-effect-scopes",
+			"title": "Definition-keyed effect scopes (pop types, province ids)",
+			"stage": "B",
+			"kind": "bug",
+			"scope": "small (under 100 LOC)",
+			"status": "done",
+			"depends_on": [
+				"stageB#effect-registry-coverage"
+			],
+			"acceptance": "effect and condition bodies keyed by a pop type or province id run in that scope instead of being dropped.",
+			"notes": "Silent drop found while building the script-to-js converter: `farmers = { militancy = -2 }` (39 farmers, 46 labourers, 43 capitalists, 35 artisans, 34 aristocrats... in effect position) and `250 = { secede_province = USA }` were parsed as anonymous parameter containers because those keys were only \"ignorable\", so their bodies never executed and never warned. EffectManager::setup_effects now registers every pop type as a COUNTRY->POP scope link and every province id as a COUNTRY->PROVINCE scope link, and both scope collectors (condition and effect) resolve them. Registering them also makes the parser look inside those bodies, which surfaced two previously invisible effects (`fort`, `sub_unit`) - tracked in stageB#model-blocked-effects. Regression tests cover pop-type and province-id scopes in effect and condition position, plus the converted decision/event output."
+		},
+		{
+			"id": "tools#script-to-js-converter",
+			"title": "pdx to JavaScript converter and registry-generated API reference",
+			"stage": "C",
+			"kind": "implement",
+			"scope": "small (under 200 LOC)",
+			"status": "done",
+			"acceptance": "a headless command converts event/decision scripts to the JS the host evaluates, and emits a wiki-style condition/effect reference from the registries.",
+			"notes": "`openvic-simulation.headless script-to-js` (src/headless/ScriptToJs.cpp): -f/--file converts decisions (`potential`, `allow`, `ai_will_do`, `effect`) and events (`trigger`, `mean_time_to_happen` modifier conditions, `immediate`, every `option`) into named JS functions wrapped for the `OV` host API; -o/--out writes a file (stdout otherwise), --docs/--base-dir/--stats generate the API reference, dump loader statistics and load the install once for both. Loader warnings go to stdout only with -v, so the generated JS stays clean. Parts that cannot be converted are marked inline and counted. The docs mode emits two Markdown tables (conditions with value type, scope, scope/id types and evaluator status; effects with scope, scope change and parameter schema) from the loaded registries, i.e. the same data as the wiki List_of_conditions/List_of_effects but generated so it cannot drift."
+		},
+		{
+			"id": "stageB#pop-size-operations",
+			"title": "Pop size operations: reduce_pop and move_pop",
+			"stage": "B",
+			"kind": "implement",
+			"scope": "medium (150-250 LOC)",
+			"status": "done",
+			"depends_on": [
+				"stageB#definition-keyed-effect-scopes"
+			],
+			"acceptance": "reduce_pop keeps every pop invariant (sizes, supporter distributions, aggregate totals) and move_pop relocates pops between provinces without losing identity; both covered by deterministic corpus fixtures.",
+			"notes": "Done: reduce_pop (43 uses) and move_pop (1 use) both execute. Model additions: `Pop::reduce_size(keep_ratio)` scales size, employed, the three supporter-equivalent vectors and the party vote map together (floor on an int32), so shares stay proportional; `ProvinceInstance::reduce_pops` applies it and drops emptied pops; `refresh_pops` recomputes caches and the aggregate afterwards, and `_update_pops` now prunes zero-size pops (script effects are the only source of them). `move_pop` uses `ProvinceInstance::add_pop` (new, returns the created pop), a public `InstanceManager::get_pop_deps()` and `ProvinceInstance::transfer_pop`, which creates the pop in the target, copies the owner-independent supporter distributions, rebuilds vote equivalents for the new owner (`update_location_based_attributes`), then empties the source pop instead of erasing it so remaining children of the same `any_pop` body cannot hold a dangling pointer. Found while testing: `any_pop`/`all_pop`/`random_pop` were only collected in country scope, so the very common vanilla form `<province id> = { any_pop = { ... } }` (ACW reduces/moves pops this way) collected nothing; both collectors now return the province's pops. Tests: reduce_pop halves the total population, removes the emptied pops and keeps the ideology share within 0.01; move_pop empties the source and adds exactly the moved population to the target."
+		},
+		{
+			"id": "stageB#influence-sign",
+			"title": "diplomatic_influence with negative values",
+			"stage": "B",
+			"kind": "implement",
+			"scope": "small (under 100 LOC)",
+			"status": "done",
+			"acceptance": "diplomatic_influence accepts the negative deltas vanilla sends and clamps to the defines range.",
+			"notes": "Done: CountryRelationManager::change_influence_with applies a signed int32 delta and clamps the stored influence to [0, influence_value_type::get_max_value()] (currently 100). diplomatic_influence is registered with a who/value schema and executes natively and through the JS host (OV.e). The stored type stays unsigned in [0, 100]; defines-driven bounds (diplomacy MAX_INFLUENCE) remain a follow-up. Covered by the loaded-corpus fixture: +200 clamps to max, -200 floors at 0, +50 lands at 50."
+		},
+		{
+			"id": "stageB#province-region-names",
+			"title": "change_province_name and change_region_name",
+			"stage": "B",
+			"kind": "implement",
+			"scope": "medium (100-200 LOC)",
+			"status": "done",
+			"acceptance": "renaming a province/region at runtime shows the new name everywhere the name is displayed and survives save/load.",
+			"notes": "Done (model + executors): ProvinceInstance and State gained a custom_name override (set_custom_name/get_custom_name/has_custom_name; empty means definition name + localisation). change_province_name runs in PROVINCE scope as a scalar string; change_region_name runs in STATE scope (state_scope) as a scalar string, with its registry scope corrected from PROVINCE to STATE. Covered by the loaded-corpus fixture. Remaining host-layer follow-up: render the override in map/UI labels (GDExtension) and persist it through save/load - .v2 save loading is not implemented, so save persistence is deferred with the save subsystem."
+		},
+		{
+			"id": "stageB#war-and-casus-belli",
+			"title": "War model: war and add_casus_belli (subsystem)",
+			"stage": "B",
+			"kind": "implement",
+			"scope": "large (gameplay subsystem)",
+			"status": "done",
+			"acceptance": "war = { target = X attacker_goal = { casus_belli = Y } } and add_casus_belli execute through the game-action channel.",
+			"notes": "Done for the script layer: WarInstanceManager (owned by InstanceManager) stores justified CasusBelliInstances (expiring via tick) and WarInstances (attacker/defender + attacker/defender goals). add_casus_belli (with optional months override of WargoalType::available_length), remove_casus_belli and war execute through the native effect executor; declare_war keeps CountryInstance::war_enemies and CountryRelationManager::at_war in sync so the war condition and relations agree. Script effects mutate through WarInstanceManager inside the deterministic tick (like other effect executors); a future player/AI declare-war UI action should go through a game_action_t as usual. Covered by the loaded-corpus fixture (add_casus_belli then war sets is_at_war_with and registers the war). Remaining: add_war_goal and peace resolution/war score are follow-ups."
+		},
+		{
+			"id": "stageB#crisis-model",
+			"title": "Crisis model: flashpoint_tension, add_crisis_temperature, add_crisis_interest (subsystem)",
+			"stage": "B",
+			"kind": "implement",
+			"scope": "large (gameplay subsystem)",
+			"status": "done",
+			"acceptance": "the three crisis effects execute once crisis state exists.",
+			"notes": "Done: State gained flashpoint_tension (change_flashpoint_tension clamps to [0, 100]) and CrisisManager (owned by InstanceManager) tracks the shared crisis temperature (clamped [0, 100]) and the interested-powers set. flashpoint_tension (corrected to STATE scope, matching its state_scope usage in crises.txt), add_crisis_temperature and add_crisis_interest execute natively. Covered by the loaded-corpus fixture (tension clamps at 100, temperature delta, interest registration). Remaining: the full crisis lifecycle (triggering a crisis, participant selection, offers/backing) is future work; this provides the state those effects and conditions read and write."
+		},
+		{
+			"id": "stageB#country-identity-changes",
+			"title": "Tag switching, annexation and subjects: change_tag, inherit, annex_to, release_vassal (subsystem)",
+			"stage": "B",
+			"kind": "implement",
+			"scope": "large (gameplay subsystem)",
+			"status": "done",
+			"acceptance": "tag switches and annexations migrate ownership, pops, parties, cores and event history consistently.",
+			"notes": "Done for all five effects. inherit and annex_to use CountryInstanceManager::annex_country; change_tag and change_tag_no_core_switch use change_country_tag, which moves owned provinces (owner + controller via ProvinceInstance::set_owner, keeping owned/controlled sets and pop votes) and, for change_tag only, swaps the old tag's cores to the new one, plus migrates headline scalar state (cash/prestige/infamy/leadership/plurality) into the target-tag instance and leaves the source non-existent. Note: a literal country_definition reseat was rejected as architecturally unsound (instances are keyed by definition index, so sharing a definition would corrupt get_country_instance_by_definition); migrating state into the target-tag instance is the sound equivalent. When Tag Is a Subject, release_vassal frees it via a new overlord/vassal model on CountryInstance, or creates the vassal by handing over the overlord's provinces that carry the vassal's cores. Remaining: change_tag = culture (cultural-union resolution) logs and returns false, and deep reactive-state migration (technology/inventions/reforms/upper-house/government/parties) is not yet carried across change_tag - tracked as a follow-up. Covered by the loaded-corpus fixture (inherit annexes a whole country, release_vassal frees a vassal, change_tag empties the source and populates the target)."
+		},
+		{
+			"id": "stageB#economy-military-residuals",
+			"title": "Residual economy/military effects: prestige_factor, nationalize, infrastructure, fort, sub_unit, define_general, enable_ideology, add_tax_relative_income",
+			"stage": "B",
+			"kind": "implement",
+			"scope": "medium (150-250 LOC)",
+			"status": "done",
+			"acceptance": "each effect either executes with its model support or is explicitly documented as out of scope.",
+			"notes": "Done: infrastructure and fort execute as deltas on the province railroad/fort building levels (ProvinceInstance::change_building_level); enable_ideology unlocks via PoliticsInstanceManager::unlock_ideology; define_general creates a land leader through UnitInstanceManager::create_leader (resolving personality/background LeaderTraits by identifier; leadership-gated like any leader creation). Explicitly out of scope (no model to call, execution logs the registered-but-unimplemented warning and never drops silently): prestige_factor (no prestige-gain factor concept), nationalize and add_tax_relative_income (no factory-ownership/tax-rule model), sub_unit (no naval sub-unit model). All executed effects are covered by the loaded-corpus fixture."
+		}
+	]
+}

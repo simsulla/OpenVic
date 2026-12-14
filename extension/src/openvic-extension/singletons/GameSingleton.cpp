@@ -1,7 +1,9 @@
 #include "GameSingleton.hpp"
 
 #include <cstdint>
+#include <cstdlib>
 #include <functional>
+#include <string_view>
 
 #include <godot_cpp/classes/time.hpp>
 #include <godot_cpp/core/error_macros.hpp>
@@ -93,6 +95,7 @@ void GameSingleton::_bind_methods() {
 	OV_BIND_METHOD(GameSingleton::is_parchment_mapmode_allowed);
 
 	OV_BIND_METHOD(GameSingleton::update_clock);
+	OV_BIND_METHOD(GameSingleton::force_tick_and_update);
 
 	ADD_SIGNAL(MethodInfo(_signal_gamestate_updated()));
 	ADD_SIGNAL(MethodInfo(_signal_mapmode_changed(), PropertyInfo(Variant::INT, "index")));
@@ -259,6 +262,20 @@ bool GameSingleton::is_bookmark_loaded() const {
 }
 
 godot::Error GameSingleton::start_game_session() {
+#ifdef OPENVIC_SCRIPTING_QUICKJS_CDP
+	/* DevTools debugging is opt-in per process: OPENVIC_CDP_PORT picks the port (default 9229) and
+	 * OPENVIC_CDP_PORT=0 disables it, mirroring node --inspect. */
+	if (InstanceManager* const instance_manager = get_instance_manager(); instance_manager != nullptr) {
+		static constexpr char const* cdp_port_env = "OPENVIC_CDP_PORT";
+		int port = 9229;
+		if (char const* const port_env = std::getenv(cdp_port_env); port_env != nullptr) {
+			port = std::atoi(port_env);
+		}
+		if (port > 0) {
+			instance_manager->get_script_runtime().start_debug_server(static_cast<std::uint16_t>(port));
+		}
+	}
+#endif
 	return ERR(game_manager.start_game_session());
 }
 
@@ -490,6 +507,13 @@ bool GameSingleton::is_parchment_mapmode_allowed() const {
 
 godot::Error GameSingleton::update_clock() {
 	return ERR(game_manager.update_clock());
+}
+
+godot::Error GameSingleton::force_tick_and_update() {
+	InstanceManager* const instance_manager = get_instance_manager();
+	ERR_FAIL_NULL_V(instance_manager, ERR_UNCONFIGURED);
+	instance_manager->force_tick_and_update();
+	return OK;
 }
 
 godot::Error GameSingleton::_load_map_images() {
@@ -780,6 +804,8 @@ godot::Error GameSingleton::load_defines_compatibility_mode(PackedStringArray co
 		err = FAILED;
 	}
 
+
+
 	return err;
 }
 
@@ -790,3 +816,4 @@ String GameSingleton::search_for_game_path(String const& hint_path) {
 String GameSingleton::lookup_file_path(String const& path) const {
 	return convert_to<String>(get_dataloader().lookup_file(convert_to<std::string>(path)).string());
 }
+

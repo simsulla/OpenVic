@@ -141,6 +141,9 @@ namespace OpenVic {
 		bool is_parchment_mapmode_allowed() const;
 
 		godot::Error update_clock();
+		/* Debug/headless helper: forces one simulation day tick regardless of the clock's pause/speed,
+		 * so the script tick path can be exercised without unpausing the game. */
+		godot::Error force_tick_and_update();
 		/* Generate the province_colour_texture from the current mapmode. */
 		godot::Error _update_colour_image();
 		void _on_gamestate_updated();
